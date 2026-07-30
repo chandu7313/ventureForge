@@ -1,6 +1,0 @@
-allowBuilds:
-  '@prisma/client': true
-  '@prisma/engines': true
-  bcrypt: set this to true or false
-  prisma: true
-  protobufjs: set this to true or false
