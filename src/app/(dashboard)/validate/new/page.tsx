@@ -144,7 +144,7 @@ export default function NewValidationPage() {
       />
 
 
-      {/* ── Main Content ─────────────────────────────────────── */}
+      {/* Main Content */}
       <main className="ml-64 flex-1 h-full overflow-y-auto bg-surface">
         {/* Header */}
         <header className="sticky top-0 z-30 bg-surface-container-lowest/80 backdrop-blur-md px-12 py-6 flex justify-between items-center border-b border-surface-container-high/50">
@@ -168,7 +168,7 @@ export default function NewValidationPage() {
         </header>
 
         <div className="px-12 py-10 max-w-5xl mx-auto pb-32">
-          {/* ── Progress Tracker ──────────────────────────────── */}
+          {/* Progress Tracker */}
           <div className="mb-12">
             <div className="flex justify-between items-center relative z-10">
               {steps.map((step) => (
@@ -202,7 +202,7 @@ export default function NewValidationPage() {
             </div>
           </div>
 
-          {/* ── Form Container ────────────────────────────────── */}
+          {/* Form Container */}
           <div className="bg-surface-container-lowest rounded-xl p-10 ambient-shadow border border-surface-container-high/30">
             {/* Step 1: Basics */}
             {currentStep === 1 && (
@@ -394,7 +394,7 @@ export default function NewValidationPage() {
               </>
             )}
 
-            {/* ── Navigation Actions ─────────────────────────── */}
+            {/* Navigation Actions */}
             <div className="flex justify-between items-center pt-8 mt-8 border-t border-surface-container-high/50">
               {currentStep > 1 ? (
                 <button
@@ -447,7 +447,7 @@ export default function NewValidationPage() {
             </div>
           </div>
 
-          {/* ── Instructional Sidebar ─────────────────────────── */}
+          {/* Instructional Sidebar */}
           <div className="mt-12 bg-surface-container p-6 rounded-lg border border-surface-dim/20 flex items-start space-x-4">
             <span className="material-symbols-outlined text-secondary">
               lightbulb

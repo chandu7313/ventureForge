@@ -11,7 +11,7 @@ export default function SettingsPage() {
     <div className="bg-surface text-on-surface h-screen overflow-hidden flex font-body">
 
 
-      {/* ── Main Content Canvas ──────────────────────────────── */}
+      {/* Main Content Canvas */}
       <main className="md:ml-64 flex-1 h-screen overflow-y-auto bg-surface relative">
         {/* Inner Settings Navigation Header (Glassmorphism) */}
         <header className="sticky top-0 z-30 bg-surface-container-lowest/80 backdrop-blur-xl border-b border-outline-variant/15 px-12 py-6">
@@ -55,7 +55,7 @@ export default function SettingsPage() {
         </header>
 
         <div className="max-w-6xl mx-auto px-12 py-12 space-y-16">
-          {/* ── Profile Section ──────────────────────────────── */}
+          {/* Profile Section */}
           <section id="profile" className="scroll-mt-32">
             <h2 className="font-headline text-2xl font-bold text-on-surface mb-8">
               Institutional Profile

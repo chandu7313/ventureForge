@@ -133,7 +133,7 @@ export default function DashboardPage() {
 
   return (
     <div className="bg-surface font-body text-on-surface antialiased min-h-screen flex selection:bg-primary-fixed selection:text-on-primary-fixed">
-      {/* ── Main Workspace ───────────────────────────────────────── */}
+      {/* Main Workspace */}
       <main className="flex-1 md:ml-64 p-10 pl-16 flex flex-col gap-12 max-w-7xl">
         {/* Header */}
         <header className="flex justify-between items-end">
@@ -156,7 +156,7 @@ export default function DashboardPage() {
           </Link>
         </header>
 
-        {/* ── Metrics Row ────────────────────────────────────────── */}
+        {/* Metrics Row */}
         <section className="grid grid-cols-4 gap-6">
           <div className="bg-surface-container-lowest p-8 rounded-xl ambient-shadow hover:bg-surface-container-low institutional-transition flex flex-col gap-4">
             <span className="font-body text-sm text-on-surface-variant font-medium tracking-wide">
@@ -213,7 +213,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* ── Main Content Grid ──────────────────────────────────── */}
+        {/* Main Content Grid */}
         <div className="grid grid-cols-12 gap-12">
           {/* Left Column */}
           <div className="col-span-8 flex flex-col gap-12">
@@ -323,7 +323,7 @@ export default function DashboardPage() {
             </section>
           </div>
 
-          {/* ── Right Column: Analytics ─────────────────────── */}
+          {/* Right Column: Analytics */}
           <aside className="col-span-4 flex flex-col gap-8">
             <div className="bg-surface-container p-6 rounded-xl flex flex-col gap-6">
               <h3 className="font-headline text-lg font-bold tracking-tight text-on-surface border-b border-outline-variant/15 pb-3">

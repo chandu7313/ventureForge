@@ -88,7 +88,7 @@ export default function LandingPage() {
 
   return (
     <div className="bg-background text-on-background font-body antialiased selection:bg-secondary-container selection:text-on-secondary-container">
-      {/* ── TopNavBar ─────────────────────────────────────────────── */}
+      {/* TopNavBar */}
       <nav className="bg-white/80 backdrop-blur-md w-full sticky top-0 z-50 border-b border-outline-variant/15 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
         <div className="flex justify-between items-center h-16 px-8 max-w-7xl mx-auto">
           <div className="flex items-center gap-4">
@@ -123,7 +123,7 @@ export default function LandingPage() {
       </nav>
 
       <main>
-        {/* ── Hero Section ───────────────────────────────────────── */}
+        {/* Hero Section */}
         <section className="pt-24 pb-32 px-8 max-w-5xl mx-auto text-center relative overflow-hidden">
           <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-50/60 via-background to-background" />
           <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-full font-label text-sm font-semibold mb-8 border border-emerald-200">
@@ -162,7 +162,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Trust Logos ─────────────────────────────────────────── */}
+        {/* Trust Logos */}
         <section className="border-y border-outline-variant/15 bg-surface-container-low/50 py-12">
           <div className="max-w-7xl mx-auto px-8">
             <p className="text-center font-label text-sm text-on-surface-variant/60 uppercase tracking-widest mb-8">
@@ -176,7 +176,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── How It Works ───────────────────────────────────────── */}
+        {/* How It Works */}
         <section id="how-it-works" className="py-32 px-8 max-w-7xl mx-auto">
           <div className="mb-20 text-center">
             <h2 className="font-headline text-4xl font-extrabold text-primary-container tracking-tight">
@@ -203,7 +203,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Feature Modules (Layer 1) ──────────────────────────── */}
+        {/* Feature Modules (Layer 1) */}
         <section id="features" className="py-24 px-8 bg-surface-container/30">
           <div className="max-w-7xl mx-auto">
             <div className="mb-16 text-center">
@@ -223,7 +223,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Feature Modules (Layer 2) ──────────────────────────── */}
+        {/* Feature Modules (Layer 2) */}
         <section className="py-24 px-8">
           <div className="max-w-7xl mx-auto">
             <div className="mb-16 text-center">
@@ -243,7 +243,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Feature Modules (Layer 3) ──────────────────────────── */}
+        {/* Feature Modules (Layer 3) */}
         <section className="py-24 px-8 bg-surface-container/30">
           <div className="max-w-7xl mx-auto">
             <div className="mb-16 text-center">
@@ -263,7 +263,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Business DNA Output ──────────────────────────────────── */}
+        {/* Business DNA Output */}
         <section className="py-24 px-8">
           <div className="max-w-7xl mx-auto">
             <div className="mb-16 text-center">
@@ -285,7 +285,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Pricing Section ────────────────────────────────────── */}
+        {/* Pricing Section */}
         <section id="pricing" className="py-32 px-8 bg-surface-container/30">
           <div className="max-w-7xl mx-auto">
             <div className="text-center mb-20">
@@ -321,7 +321,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Real Output Example ──────────────────────────────────── */}
+        {/* Real Output Example */}
         <section className="py-24 px-8">
           <div className="max-w-5xl mx-auto">
             <div className="text-center mb-16">
@@ -355,7 +355,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── CTA Section ──────────────────────────────────────────── */}
+        {/* CTA Section */}
         <section className="py-24 px-8 bg-gradient-to-br from-emerald-600 to-teal-700 text-white">
           <div className="max-w-4xl mx-auto text-center">
             <h2 className="font-headline text-4xl font-extrabold tracking-tight mb-6">Ready to forge your venture?</h2>
@@ -369,7 +369,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* ── Footer ───────────────────────────────────────────────── */}
+      {/* Footer */}
       <footer className="bg-surface-container-low w-full py-12 px-8 border-t border-outline-variant/15">
         <div className="flex flex-col md:flex-row justify-between items-center max-w-7xl mx-auto">
           <div className="mb-4 md:mb-0">

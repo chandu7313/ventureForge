@@ -27,7 +27,7 @@ export const CompareReportsView: React.FC<CompareReportsViewProps> = ({ data }) 
   return (
     <div className="flex flex-col gap-10 w-full animate-in fade-in slide-in-from-bottom-4 duration-700">
       
-      {/* ── Top Row: Idea Cards ────────────────────────────────────────── */}
+      {/* Top Row: Idea Cards */}
       <div className="grid grid-cols-2 gap-8">
         <div className={`p-8 rounded-2xl ambient-shadow border-t-4 ${winners.investorScore === 'A' ? 'border-secondary bg-surface-container-low' : 'border-outline-variant/30 bg-surface-container-lowest'}`}>
           <div className="flex justify-between items-start mb-4">
@@ -64,7 +64,7 @@ export const CompareReportsView: React.FC<CompareReportsViewProps> = ({ data }) 
         </div>
       </div>
 
-      {/* ── AI Recommendation Card ─────────────────────────────────────── */}
+      {/* AI Recommendation Card */}
       <div className="bg-gradient-to-br from-[#0f172a] to-[#1e293b] p-8 rounded-2xl ambient-shadow border border-slate-700/50 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-secondary opacity-10 blur-[100px] rounded-full" />
         <div className="flex items-start gap-4 relative z-10">
@@ -76,7 +76,7 @@ export const CompareReportsView: React.FC<CompareReportsViewProps> = ({ data }) 
         </div>
       </div>
 
-      {/* ── Middle Row: Radar & Score Table ────────────────────────────── */}
+      {/* Middle Row: Radar & Score Table */}
       <div className="grid grid-cols-12 gap-8">
         <div className="col-span-5 bg-surface-container-lowest rounded-2xl p-6 ambient-shadow flex flex-col justify-center">
           <h3 className="font-headline font-bold text-lg text-on-surface mb-4">Dimensional Analysis</h3>
@@ -109,7 +109,7 @@ export const CompareReportsView: React.FC<CompareReportsViewProps> = ({ data }) 
         </div>
       </div>
 
-      {/* ── Bottom Row: Qualitative Comparison ─────────────────────────── */}
+      {/* Bottom Row: Qualitative Comparison */}
       <div className="grid grid-cols-2 gap-8">
         {/* Market & Competitors */}
         <div className="flex flex-col gap-6">

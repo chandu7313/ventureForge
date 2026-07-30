@@ -191,7 +191,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
     <div className="bg-surface text-on-surface flex min-h-screen font-body">
 
 
-      {/* ── Main Content ─────────────────────────────────────── */}
+      {/* Main Content */}
       <main className="flex-1 md:ml-64 relative min-h-screen bg-surface">
         {/* Header */}
         <header className="sticky top-0 z-30 px-10 py-5 flex justify-between items-center border-b border-outline-variant/15 bg-surface-container-lowest/85 backdrop-blur-xl">
@@ -217,7 +217,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
         />
 
         <div className="px-10 py-8 max-w-7xl mx-auto space-y-8">
-          {/* ── AI Startup Score™ ─────────────────────────────── */}
+          {/* AI Startup Score™ */}
           <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {scores.map((s) => (
               <div key={s.label} className="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/10 text-center">
@@ -227,7 +227,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
             ))}
           </section>
 
-          {/* ── Business DNA Tab Navigation ─────────────────── */}
+          {/* Business DNA Tab Navigation */}
           <div className="flex items-center gap-1 border-b border-outline-variant/15 overflow-x-auto pb-0">
             {businessDNATabs.map((tab) => (
               <button
@@ -249,7 +249,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
             ))}
           </div>
 
-          {/* ── Tab Content ─────────────────────────────────── */}
+          {/* Tab Content */}
           <div className="bg-surface-container-lowest rounded-xl p-8 border border-outline-variant/10 min-h-[400px]">
             
             {/* Overview Tab */}

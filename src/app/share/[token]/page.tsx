@@ -65,7 +65,7 @@ export default async function PublicSharePage({ params }: Props) {
   return (
     <div className="bg-surface min-h-screen text-on-surface font-body pb-20">
       
-      {/* ── Top CTA Banner ────────────────────────────────────────────── */}
+      {/* Top CTA Banner */}
       <div className="bg-gradient-to-r from-primary to-secondary text-on-primary py-3 px-6 flex justify-between items-center sticky top-0 z-50 shadow-md">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>analytics</span>
@@ -82,7 +82,7 @@ export default async function PublicSharePage({ params }: Props) {
         </div>
       </div>
 
-      {/* ── Report Content (Read-Only) ────────────────────────────────── */}
+      {/* Report Content (Read-Only) */}
       <main className="max-w-4xl mx-auto mt-12 px-6">
         
         <header className="mb-12 border-b border-outline-variant/20 pb-8 relative">
@@ -163,7 +163,7 @@ export default async function PublicSharePage({ params }: Props) {
 
       </main>
 
-      {/* ── Footer Watermark ──────────────────────────────────────────── */}
+      {/* Footer Watermark */}
       <footer className="text-center mt-20 pt-10 border-t border-outline-variant/10 text-on-surface-variant text-sm flex flex-col items-center gap-2">
         <span>Shared via <span className="font-bold text-on-surface">VentureForge AI AI</span></span>
         <Link href="/" className="hover:text-primary transition-colors hover:underline">Create your own validation report</Link>
