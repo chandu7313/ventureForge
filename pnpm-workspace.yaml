@@ -1,11 +1,6 @@
-packages:
-  - "apps/*"
-  - "packages/*"
 allowBuilds:
-  '@clerk/shared': set this to true or false
-  '@nestjs/core': set this to true or false
   '@prisma/client': true
   '@prisma/engines': true
-  bcrypt: true
-  msgpackr-extract: set this to true or false
+  bcrypt: set this to true or false
   prisma: true
+  protobufjs: set this to true or false
