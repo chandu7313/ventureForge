@@ -1,5 +1,0 @@
-{
-  "buildCommand": "cd ../.. && pnpm turbo build --filter=@ventureforge/web...",
-  "installCommand": "cd ../.. && pnpm install",
-  "framework": "nextjs"
-}
