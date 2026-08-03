@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { ShieldAlert } from "lucide-react";
-import { cn } from "@ventureforge/ui";
+import { cn } from "@/lib/utils";
 
 export type RiskSeverity = "High" | "Medium" | "Low";
 

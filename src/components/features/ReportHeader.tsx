@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Download, Share2 } from "lucide-react";
-import { IdeaStrengthBadge, type IdeaStrength } from "@ventureforge/ui";
+import { IdeaStrengthBadge, type IdeaStrength } from "@/components/ui/IdeaStrengthBadge";
 import { toast } from "sonner";
 
 export interface ReportHeaderProps {

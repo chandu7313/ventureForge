@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { LayoutDashboard, FileText, PlusCircle, Settings, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
-import { cn } from "@ventureforge/ui";
+import { cn } from "@/lib/utils";
 import { BillingStatus } from "./BillingStatus";
 
 const navItems = [

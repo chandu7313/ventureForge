@@ -21,7 +21,7 @@ export async function POST(request: Request) {
         email,
         name,
         password: hashedPassword,
-        plan: 'free', // Default plan based on schema
+        plan: 'FREE', // Default plan based on schema
       },
     })
 

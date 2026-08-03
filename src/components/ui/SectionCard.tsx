@@ -1,7 +1,7 @@
 import * as React from "react";
 import { ChevronDown, ChevronUp, LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { cn } from "../lib/utils";
+import { cn } from "@/lib/utils";
 
 export interface SectionCardProps extends React.HTMLAttributes<HTMLDivElement> {
   title: string;

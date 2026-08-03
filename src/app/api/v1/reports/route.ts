@@ -51,30 +51,39 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    // Simplified creation; actual AI generation triggers asynchronously or via a separate route depending on UI flow
+    let ideaId = body.ideaId
+    if (!ideaId) {
+      const idea = await db.idea.create({
+        data: {
+          userId: user.id,
+          name: body.ideaTitle || body.name || 'New Idea',
+          problem: body.ideaDescription || body.problem || 'Not specified',
+          targetUsers: body.targetAudience || body.targetUsers || 'General',
+          industry: body.industry || 'OTHER',
+          budget: body.budget || '< ₹5L',
+        }
+      })
+      ideaId = idea.id
+    }
+
     const report = await db.report.create({
       data: {
         userId: user.id,
-        ideaTitle: body.ideaTitle || 'New Report',
-        ideaDescription: body.ideaDescription || '',
-        status: 'pending',
-        targetAudience: body.targetAudience,
-        competitors: body.competitors,
-        budget: body.budget,
-        timeline: body.timeline,
-        monetization: body.monetization,
-        additionalInfo: body.additionalInfo,
+        ideaId,
+        status: 'PENDING',
+        reportType: 'BUSINESS_DNA',
       }
     })
-    
-    // Normally you'd trigger the background task here
-    // In our monolith, we might call generateReport directly but without blocking, 
-    // or just return and let a separate route handle it. We will handle generation in a separate route or a non-blocking fetch here.
+
+    const authHeaders: any = {}
+    const authHeader = request.headers.get('Authorization')
+    if (authHeader) authHeaders['Authorization'] = authHeader
+    const cookieHeader = request.headers.get('cookie')
+    if (cookieHeader) authHeaders['cookie'] = cookieHeader
+
     fetch(new URL(`/api/v1/reports/${report.id}/generate`, request.url).toString(), {
       method: 'POST',
-      headers: {
-        'Authorization': request.headers.get('Authorization') || ''
-      }
+      headers: authHeaders
     }).catch(e => console.error("Background generation fetch failed:", e))
 
     return NextResponse.json(report)

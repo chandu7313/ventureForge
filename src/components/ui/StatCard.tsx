@@ -1,6 +1,6 @@
 import * as React from "react";
 import { TrendingUp, TrendingDown } from "lucide-react";
-import { cn } from "../lib/utils";
+import { cn } from "@/lib/utils";
 
 export interface StatCardProps extends React.HTMLAttributes<HTMLDivElement> {
   label: string;

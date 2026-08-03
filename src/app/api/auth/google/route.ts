@@ -28,7 +28,7 @@ export async function POST(request: Request) {
           email,
           name,
           password: '', // No password for OAuth
-          plan: 'free',
+          plan: 'FREE',
         },
       })
     }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import { Check } from "lucide-react";
-import { cn } from "@ventureforge/ui";
+import { cn } from "@/lib/utils";
 
 export interface WizardStepperProps {
   steps: string[];

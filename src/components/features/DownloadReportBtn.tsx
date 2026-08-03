@@ -5,7 +5,7 @@ import { apiClient } from '@/lib/api-client';
 import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import * as pdfFonts from 'pdfmake/build/vfs_fonts';
 
-const pdfMake: any = pdfMakeModule.default || pdfMakeModule;
+const pdfMake: any = (pdfMakeModule as any).default || pdfMakeModule;
 pdfMake.vfs = (pdfFonts as any).pdfMake ? (pdfFonts as any).pdfMake.vfs : (pdfFonts as any).vfs;
 
 interface DownloadReportBtnProps {
