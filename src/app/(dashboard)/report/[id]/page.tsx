@@ -8,7 +8,6 @@ import { ProgressTracker } from "@/components/report/ProgressTracker";
 import { SectionSkeleton } from "@/components/report/SectionSkeleton";
 import { getTabGroups } from "@/lib/section-registry-client";
 import { DownloadReportBtn } from "@/components/features/DownloadReportBtn";
-import { ShareReportBtn } from "@/components/features/ShareReportBtn";
 import { NameGeneratorWidget } from "@/components/features/NameGeneratorWidget";
 import dynamic from "next/dynamic";
 
@@ -201,7 +200,6 @@ export default function ReportPage({ params }: { params: { id: string } }) {
             <span className="bg-emerald-100 text-emerald-700 font-label text-xs px-3 py-1 rounded-full uppercase tracking-wider font-semibold">{ideaStage}</span>
           </div>
           <div className="flex items-center gap-3">
-            <ShareReportBtn reportId={params.id} initialToken={report?.shareToken} />
             <DownloadReportBtn reportId={params.id} />
           </div>
         </header>

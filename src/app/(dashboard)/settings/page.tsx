@@ -1,12 +1,29 @@
 import * as React from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { verifyToken } from "@/lib/auth";
+import { db } from "@/lib/db";
 
 export const metadata = {
   title: "Settings | VentureForge AI",
   description: "Manage your institutional profile and preferences.",
 };
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  const cookieStore = cookies();
+  const token = cookieStore.get('token')?.value;
+  let user = null;
+  
+  if (token) {
+    const payload = await verifyToken(token);
+    if (payload) {
+      user = await db.user.findUnique({ where: { id: payload.userId } });
+    }
+  }
+
+  const name = user?.name || "Startup Founder";
+  const email = user?.email || "founder@startup.com";
+  const avatarInitials = name.substring(0, 2).toUpperCase();
   return (
     <div className="bg-surface text-on-surface h-screen overflow-hidden flex font-body">
 
@@ -65,9 +82,9 @@ export default function SettingsPage() {
                 {/* Avatar */}
                 <div className="flex flex-col items-center space-y-4">
                   <div className="w-32 h-32 rounded-full overflow-hidden bg-surface-container-high border-4 border-surface relative group cursor-pointer">
-                    {/* Placeholder for avatar */}
+                    {/* User Avatar */}
                     <div className="w-full h-full bg-primary-container text-on-primary flex items-center justify-center font-headline text-4xl font-bold">
-                      AK
+                      {avatarInitials}
                     </div>
                     <div className="absolute inset-0 bg-primary-container/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <span className="material-symbols-outlined text-white text-3xl">
@@ -90,7 +107,7 @@ export default function SettingsPage() {
                       <input
                         className="w-full bg-transparent border-none p-0 outline-none focus:ring-0 font-body text-base text-on-surface"
                         type="text"
-                        defaultValue="Dr. Arvind Kumar"
+                        defaultValue={name}
                       />
                     </div>
                     <div className="border-b border-outline-variant/30 focus-within:border-primary relative pb-1 transition-colors">
@@ -113,7 +130,7 @@ export default function SettingsPage() {
                       className="w-full bg-transparent border-none p-0 outline-none focus:ring-0 font-body text-base text-on-surface cursor-not-allowed opacity-70"
                       readOnly
                       type="email"
-                      defaultValue="arvind.k@sovereign-analyst.com"
+                      defaultValue={email}
                     />
                   </div>
 
