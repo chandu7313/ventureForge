@@ -25,15 +25,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               Join over 10,000+ institutional-grade analysts and visionary entrepreneurs leveraging India's most advanced AI validation engine.
             </p>
 
-            <div className="flex items-center space-x-4">
-              <div className="flex -space-x-3">
-                <img src="https://i.pravatar.cc/100?img=11" alt="Avatar 1" className="h-10 w-10 rounded-full border-2 border-[#111827]" />
-                <img src="https://i.pravatar.cc/100?img=47" alt="Avatar 2" className="h-10 w-10 rounded-full border-2 border-[#111827]" />
-              </div>
-              <span className="text-xs font-semibold tracking-widest text-[#9ca3af] uppercase">
-                Institutional Access
-              </span>
-            </div>
+
           </div>
 
           {/* Testimonial */}
@@ -45,10 +37,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               </p>
             </div>
             <div className="mt-6 flex items-center space-x-3">
-              <img src="https://i.pravatar.cc/100?img=33" alt="Arjun Mehta" className="h-10 w-10 rounded-full" />
+              <img src="https://png.pngtree.com/png-clipart/20230927/original/pngtree-man-avatar-image-for-profile-png-image_13001882.png" alt="Chandu" className="h-10 w-10 rounded-full" />
               <div>
-                <p className="text-sm font-semibold text-white">Arjun Mehta</p>
-                <p className="text-xs text-[#9ca3af]">Founder, FinStream Tech</p>
+                <p className="text-sm font-semibold text-white">Chandu</p>
+                <p className="text-xs text-[#9ca3af]">Founder, VentureForge</p>
               </div>
             </div>
           </div>
