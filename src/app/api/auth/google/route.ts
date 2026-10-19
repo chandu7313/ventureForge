@@ -9,9 +9,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Missing credential' }, { status: 400 })
     }
 
-    // Usually we would verify the google credential here.
-    // Assuming tokeninfo fetch for simplicity based on the existing code.
-    const googleRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${credential}`)
+    // We receive an access_token from the client, so we use the userinfo endpoint
+    const googleRes = await fetch(`https://www.googleapis.com/oauth2/v3/userinfo`, {
+      headers: { Authorization: `Bearer ${credential}` }
+    })
     const googleData = await googleRes.json()
 
     if (!googleData.email) {
