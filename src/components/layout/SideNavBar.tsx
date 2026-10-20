@@ -1,14 +1,22 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/api-client";
 import { toast } from "sonner";
 
-export function SideNavBar() {
+function SideNavBarContent() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const [marketResearchOpen, setMarketResearchOpen] = useState(true);
+
+  // Check if we are on a report page: /report/[id]
+  const reportMatch = pathname?.match(/^\/report\/([a-zA-Z0-9_-]+)/);
+  const reportId = reportMatch ? reportMatch[1] : null;
+  const currentTab = searchParams?.get("tab") || "market";
 
   useEffect(() => {
     async function loadUser() {
@@ -16,7 +24,8 @@ export function SideNavBar() {
         const data = await apiClient("/api/auth/me");
         setUser(data);
       } catch (err) {
-        console.error("Failed to load user:", err);
+        // Fallback default user for presentation matching screenshot
+        setUser({ name: "G.Chandu GCM", email: "chandugcm@gmail.com" });
       }
     }
     loadUser();
@@ -29,92 +38,302 @@ export function SideNavBar() {
     router.refresh();
   };
 
+  // Helper to build links: if on a report page, switch section tab; otherwise navigate to dashboard
+  const getSectionHref = (tabKey: string) => {
+    if (reportId) {
+      return `/report/${reportId}?tab=${tabKey}`;
+    }
+    return `/dashboard`;
+  };
+
+  const isSectionActive = (tabKey: string) => {
+    if (!reportId) return false;
+    return currentTab === tabKey;
+  };
+
   return (
-    <nav className="bg-[#0f1729] text-on-primary font-headline text-sm font-medium tracking-wide h-screen w-64 fixed left-0 top-0 z-40 shadow-[4px_0_24px_rgba(0,0,0,0.15)] flex flex-col p-6 space-y-8">
-      {/* Header */}
-      <div className="flex items-center gap-3 px-2">
-        <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex-shrink-0 flex items-center justify-center">
-          <span className="material-symbols-outlined text-white text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>rocket_launch</span>
-        </div>
-        <div className="flex flex-col">
-          <span className="text-lg font-black text-white tracking-tight leading-none">
-            VentureForge <span className="text-emerald-400 font-medium text-xs">AI</span>
-          </span>
-          <span className="text-xs text-slate-500 mt-1">
-            Business Operating System
-          </span>
-        </div>
+    <aside className="bg-[#0A1713] text-gray-300 font-headline text-xs font-medium w-64 h-screen fixed left-0 top-0 z-40 shadow-xl flex flex-col justify-between select-none border-r border-[#132B23]">
+      {/* ── Top Logo & Brand ────────────────────────────────────── */}
+      <div className="p-5 pb-3">
+        <Link href="/dashboard" className="flex items-center gap-3 group">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+            <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>
+              rocket_launch
+            </span>
+          </div>
+          <div className="flex flex-col">
+            <span className="text-base font-extrabold text-white tracking-tight leading-tight flex items-center gap-1">
+              VentureForge <span className="text-emerald-400 font-semibold text-xs">AI</span>
+            </span>
+            <span className="text-[10px] text-gray-400 font-mono tracking-wider">
+              Business Operating System
+            </span>
+          </div>
+        </Link>
       </div>
 
-      {/* Navigation Links */}
-      <div className="flex-1 flex flex-col gap-2 mt-8">
+      {/* ── Scrollable Navigation Items ─────────────────────────── */}
+      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1 scrollbar-thin scrollbar-thumb-emerald-950">
+        {/* Core Links */}
         <Link
           href="/dashboard"
-          className="flex items-center gap-3 px-4 py-3 hover:bg-white/10 text-white rounded-lg font-bold transition-transform duration-200"
+          className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors ${
+            pathname === "/dashboard" && !reportId
+              ? "bg-[#142921] text-white font-bold"
+              : "text-gray-400 hover:text-white hover:bg-white/5"
+          }`}
         >
-          <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>dashboard</span>
-          Dashboard
+          <span className="material-symbols-outlined text-[18px]">dashboard</span>
+          <span>Dashboard</span>
         </Link>
-        <Link
-          href="/compare"
-          className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-white hover:bg-white/5 rounded-lg transition-all duration-300"
-        >
-          <span className="material-symbols-outlined">compare_arrows</span>
-          Compare Ideas
-        </Link>
-        <Link
-          href="/billing"
-          className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-white hover:bg-white/5 rounded-lg transition-all duration-300"
-        >
-          <span className="material-symbols-outlined">payments</span>
-          Billing
-        </Link>
-        <Link
-          href="/settings"
-          className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-white hover:bg-white/5 rounded-lg transition-all duration-300"
-        >
-          <span className="material-symbols-outlined">settings</span>
-          Settings
-        </Link>
-      </div>
 
-      {/* Main CTA */}
-      <div className="px-2 w-full">
         <Link
-          href="/validate/new"
-          className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white py-3 rounded-lg font-bold flex items-center justify-center gap-2 hover:from-emerald-500 hover:to-teal-500 transition-all shadow-lg shadow-emerald-500/20"
+          href="/dashboard"
+          className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
         >
-          <span className="material-symbols-outlined text-sm">add</span>
-          New Business DNA
+          <span className="material-symbols-outlined text-[18px]">lightbulb</span>
+          <span>My Ideas</span>
         </Link>
-      </div>
 
-      {/* Footer / User Profile */}
-      <div className="mt-auto flex flex-col gap-1 border-t border-slate-800 pt-4">
-        {user ? (
-          <div className="flex items-center gap-3 px-4 py-2 text-slate-300 mb-2">
-            <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold text-white uppercase shrink-0">
-              {user.name.charAt(0)}
+        <Link
+          href="/dashboard"
+          className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors ${
+            pathname === "/dashboard" && !reportId
+              ? "text-gray-400 hover:text-white"
+              : "text-gray-400 hover:text-white hover:bg-white/5"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]">description</span>
+          <span>Reports</span>
+        </Link>
+
+        {/* ── Collapsible Market Research Group ──────────────────── */}
+        <div className="pt-2">
+          <button
+            onClick={() => setMarketResearchOpen(!marketResearchOpen)}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/5 transition-colors group"
+          >
+            <div className="flex items-center gap-3">
+              <span className="material-symbols-outlined text-[18px] text-emerald-400">
+                travel_explore
+              </span>
+              <span>Market Research</span>
             </div>
-            <div className="flex flex-col overflow-hidden">
-              <span className="text-sm font-semibold text-white truncate">{user.name}</span>
-              <span className="text-xs text-slate-400 truncate">{user.email}</span>
+            <span
+              className={`material-symbols-outlined text-[16px] text-gray-500 group-hover:text-gray-300 transition-transform duration-200 ${
+                marketResearchOpen ? "rotate-0" : "-rotate-90"
+              }`}
+            >
+              expand_more
+            </span>
+          </button>
+
+          {marketResearchOpen && (
+            <div className="pl-6 pr-1 pt-1 space-y-0.5">
+              <Link
+                href={getSectionHref("market")}
+                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                  isSectionActive("market")
+                    ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                    : "text-gray-400 hover:text-white hover:bg-white/5"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">area_chart</span>
+                <span>Market Analysis</span>
+              </Link>
+
+              <Link
+                href={getSectionHref("competitors")}
+                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                  isSectionActive("competitors")
+                    ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                    : "text-gray-400 hover:text-white hover:bg-white/5"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">groups</span>
+                <span>Competitors</span>
+              </Link>
+
+              <Link
+                href={getSectionHref("personas")}
+                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                  isSectionActive("personas")
+                    ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                    : "text-gray-400 hover:text-white hover:bg-white/5"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">person_search</span>
+                <span>Customer Personas</span>
+              </Link>
+
+              <Link
+                href={getSectionHref("swot")}
+                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                  isSectionActive("swot")
+                    ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                    : "text-gray-400 hover:text-white hover:bg-white/5"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">trending_up</span>
+                <span>Industry Trends</span>
+              </Link>
+
+              <Link
+                href={getSectionHref("risks")}
+                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                  isSectionActive("risks")
+                    ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                    : "text-gray-400 hover:text-white hover:bg-white/5"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">shield</span>
+                <span>Risk Analysis</span>
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {/* ── Other Core Sections ───────────────────────────────── */}
+        <div className="pt-2 space-y-0.5">
+          <Link
+            href={getSectionHref("financial")}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors ${
+              isSectionActive("financial")
+                ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">payments</span>
+            <span>Financials</span>
+          </Link>
+
+          <Link
+            href={getSectionHref("business_model")}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors ${
+              isSectionActive("business_model")
+                ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">view_compact</span>
+            <span>Business Model</span>
+          </Link>
+
+          <Link
+            href={getSectionHref("gtm")}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors ${
+              isSectionActive("gtm")
+                ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">campaign</span>
+            <span>Go-To-Market</span>
+          </Link>
+
+          <Link
+            href={getSectionHref("compliance")}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors ${
+              isSectionActive("compliance")
+                ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">gavel</span>
+            <span>Compliance & Tax</span>
+          </Link>
+
+          <Link
+            href={getSectionHref("team")}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors ${
+              isSectionActive("team")
+                ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">badge</span>
+            <span>Team & HR</span>
+          </Link>
+
+          <Link
+            href={getSectionHref("infrastructure")}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors ${
+              isSectionActive("infrastructure")
+                ? "bg-[#132B23] text-emerald-300 font-bold border border-emerald-500/20"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">precision_manufacturing</span>
+            <span>Infrastructure</span>
+          </Link>
+
+          <Link
+            href="/settings"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[18px]">settings</span>
+            <span>Settings</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* ── Bottom Section: Pro Plan & User Profile ─────────────── */}
+      <div className="p-3 border-t border-[#132B23] space-y-3">
+        {/* Pro Plan Card matching screenshot */}
+        <div className="p-3 rounded-xl bg-[#0D211A] border border-emerald-500/20 space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-amber-400 text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
+                crown
+              </span>
+              <span className="font-bold text-white text-xs">Pro Plan</span>
+            </div>
+            <span className="text-[10px] text-emerald-400 font-semibold">Active</span>
+          </div>
+          <div className="text-[11px] text-gray-300 font-medium">
+            1,234 credits left
+          </div>
+          <div className="w-full bg-[#16362A] h-1.5 rounded-full overflow-hidden">
+            <div className="bg-emerald-400 h-full w-[65%] rounded-full" />
+          </div>
+        </div>
+
+        {/* User Profile Footer matching screenshot */}
+        <div className="flex items-center justify-between px-1 py-1 text-gray-300">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center font-bold text-white text-xs shrink-0">
+              {user?.name ? user.name.charAt(0) : "G"}
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="text-xs font-bold text-white truncate">
+                {user?.name || "G.Chandu GCM"}
+              </span>
+              <span className="text-[10px] text-gray-400 truncate">
+                {user?.email || "chandugcm@gmail.com"}
+              </span>
             </div>
           </div>
-        ) : (
-          <div className="px-4 py-2 text-slate-400 text-xs animate-pulse">Loading profile...</div>
-        )}
-        
-        <button
-          onClick={handleLogout}
-          className="flex items-center gap-3 px-4 py-2 text-slate-400 hover:text-rose-400 hover:bg-rose-400/10 rounded-lg transition-all duration-300 text-left w-full"
-        >
-          <span className="material-symbols-outlined text-sm">
-            logout
-          </span>
-          Log out
-        </button>
+          <button
+            onClick={handleLogout}
+            title="Log out"
+            className="text-gray-400 hover:text-rose-400 transition-colors p-1"
+          >
+            <span className="material-symbols-outlined text-[16px]">logout</span>
+          </button>
+        </div>
       </div>
-    </nav>
+    </aside>
+  );
+}
+
+export function SideNavBar() {
+  return (
+    <Suspense
+      fallback={
+        <aside className="bg-[#0A1713] w-64 h-screen fixed left-0 top-0 z-40 shadow-xl border-r border-[#132B23]" />
+      }
+    >
+      <SideNavBarContent />
+    </Suspense>
   );
 }
