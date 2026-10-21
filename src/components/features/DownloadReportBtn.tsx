@@ -244,16 +244,16 @@ export const DownloadReportBtn: React.FC<DownloadReportBtnProps> = ({ reportId }
       <button 
         onClick={handleDownload}
         disabled={isDownloading}
-        className="bg-gradient-to-b from-primary to-primary-container text-on-primary flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-medium hover:scale-[0.98] transition-transform disabled:opacity-50 disabled:hover:scale-100"
+        className="bg-[#0F172A] hover:bg-[#1E293B] text-white flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm disabled:opacity-50"
       >
         {isDownloading ? (
           <>
-            <span className="material-symbols-outlined text-[20px] animate-spin">sync</span>
+            <span className="material-symbols-outlined text-[18px] animate-spin">sync</span>
             Generating...
           </>
         ) : (
           <>
-            <span className="material-symbols-outlined text-[20px]">download</span>
+            <span className="material-symbols-outlined text-[18px]">download</span>
             Download PDF
           </>
         )}

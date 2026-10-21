@@ -215,7 +215,7 @@ function ReportContent({ params }: { params: { id: string } }) {
             <div className="flex items-center gap-2.5 flex-wrap">
               <button
                 onClick={handleShare}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-200 hover:border-gray-900 text-gray-700 hover:text-gray-900 text-xs font-bold transition-all bg-white shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 text-xs font-bold transition-all bg-white shadow-xs"
               >
                 <span className="material-symbols-outlined text-sm">share</span>
                 <span>Share</span>
@@ -225,7 +225,7 @@ function ReportContent({ params }: { params: { id: string } }) {
 
               <button
                 onClick={handleFullRegenerate}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition-all shadow-sm"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold transition-all shadow-sm"
               >
                 <span className="material-symbols-outlined text-sm">refresh</span>
                 <span>Regenerate</span>
@@ -234,20 +234,20 @@ function ReportContent({ params }: { params: { id: string } }) {
           </div>
 
           {/* ── Horizontal Navigation Tabs matching screenshot ── */}
-          <div className="flex items-center gap-1 mt-6 overflow-x-auto pb-0.5 scrollbar-thin">
+          <div className="flex items-center gap-1.5 mt-5 overflow-x-auto pb-1 scrollbar-none">
             {reportTabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   onClick={() => handleTabChange(tab.id)}
-                  className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-headline font-semibold whitespace-nowrap transition-all border-b-2 ${
+                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-headline font-semibold whitespace-nowrap transition-all rounded-lg ${
                     isActive
-                      ? "text-emerald-800 border-emerald-700 bg-emerald-50/50 font-bold"
-                      : "text-gray-500 hover:text-gray-900 border-transparent hover:bg-gray-50"
+                      ? "text-emerald-800 border border-emerald-500/30 bg-emerald-50/60 font-bold shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900 border border-transparent hover:bg-slate-100/60"
                   }`}
                 >
-                  <span className={`material-symbols-outlined text-base ${isActive ? "text-emerald-700" : "text-gray-400"}`}>
+                  <span className={`material-symbols-outlined text-base ${isActive ? "text-emerald-600" : "text-slate-400"}`}>
                     {tab.icon}
                   </span>
                   <span>{tab.label}</span>

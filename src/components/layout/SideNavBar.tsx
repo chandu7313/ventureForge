@@ -12,6 +12,7 @@ function SideNavBarContent() {
   const searchParams = useSearchParams();
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
   const [marketResearchOpen, setMarketResearchOpen] = useState(true);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   // Check if we are on a report page: /report/[id]
   const reportMatch = pathname?.match(/^\/report\/([a-zA-Z0-9_-]+)/);
@@ -299,27 +300,40 @@ function SideNavBarContent() {
         </div>
 
         {/* User Profile Footer matching screenshot */}
-        <div className="flex items-center justify-between px-1 py-1 text-gray-300">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center font-bold text-white text-xs shrink-0">
-              {user?.name ? user.name.charAt(0) : "G"}
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-bold text-white truncate">
-                {user?.name || "G.Chandu GCM"}
-              </span>
-              <span className="text-[10px] text-gray-400 truncate">
-                {user?.email || "chandugcm@gmail.com"}
-              </span>
-            </div>
-          </div>
+        <div className="relative">
           <button
-            onClick={handleLogout}
-            title="Log out"
-            className="text-gray-400 hover:text-rose-400 transition-colors p-1"
+            onClick={() => setUserMenuOpen(!userMenuOpen)}
+            className="w-full flex items-center justify-between px-1 py-1 text-gray-300 hover:bg-white/5 rounded-lg transition-colors text-left"
           >
-            <span className="material-symbols-outlined text-[16px]">logout</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center font-bold text-white text-xs shrink-0">
+                {user?.name ? user.name.charAt(0) : "G"}
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs font-bold text-white truncate">
+                  {user?.name || "G.Chandu GCM"}
+                </span>
+                <span className="text-[10px] text-gray-400 truncate">
+                  {user?.email || "chandugcm@gmail.com"}
+                </span>
+              </div>
+            </div>
+            <span className={`material-symbols-outlined text-[18px] text-gray-400 transition-transform ${userMenuOpen ? "rotate-180" : ""}`}>
+              expand_more
+            </span>
           </button>
+
+          {userMenuOpen && (
+            <div className="absolute bottom-full left-0 right-0 mb-2 bg-[#0E241D] border border-emerald-500/20 rounded-xl p-1.5 shadow-xl z-50">
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-rose-300 hover:bg-rose-500/10 rounded-lg transition-colors"
+              >
+                <span className="material-symbols-outlined text-sm">logout</span>
+                <span>Log out</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </aside>
