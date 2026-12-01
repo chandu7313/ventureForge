@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGoogleLogin } from "@react-oauth/google";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { googleEnabled } from "./AuthShell";
+import { TURNSTILE_SITE_KEY, Turnstile, type TurnstileHandle } from "./Turnstile";
 import { inputCls } from "./ui";
 
 function safeNext(next: string | null) {
@@ -41,6 +42,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const turnstile = useRef<TurnstileHandle>(null);
   const isUp = mode === "sign-up";
 
   const done = (msg: string) => {
@@ -54,14 +57,15 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     setLoading(true);
     try {
       if (isUp) {
-        await apiClient("/api/auth/signup", { method: "POST", data: form });
+        await apiClient("/api/auth/signup", { method: "POST", data: { ...form, turnstileToken: captcha } });
         done("Welcome aboard! You have 1,000 free credits 🎉");
       } else {
-        await apiClient("/api/auth/login", { method: "POST", data: { email: form.email, password: form.password } });
+        await apiClient("/api/auth/login", { method: "POST", data: { email: form.email, password: form.password, turnstileToken: captcha } });
         done("Welcome back!");
       }
     } catch (err: any) {
       toast.error(err.message || "Something went wrong");
+      turnstile.current?.reset(); // tokens are single-use
       setLoading(false);
     }
   };
@@ -112,7 +116,14 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           <input className={inputCls} type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@startup.in" />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-[13px] font-medium text-white/75">Password</span>
+          <span className="mb-1.5 flex items-center justify-between text-[13px] font-medium text-white/75">
+            Password
+            {!isUp && (
+              <Link href="/forgot-password" className="text-xs font-medium text-[#2EE59D] hover:underline">
+                Forgot password?
+              </Link>
+            )}
+          </span>
           <div className="relative">
             <input
               className={`${inputCls} pr-10`}
@@ -137,9 +148,11 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           )}
         </label>
 
+        <Turnstile ref={turnstile} action={isUp ? "signup" : "login"} onToken={setCaptcha} />
+
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || (!!TURNSTILE_SITE_KEY && !captcha)}
           className="lp-shimmer-btn group mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] text-sm font-bold text-[#03120c] shadow-[0_0_40px_-12px_#2EE59D] disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -154,7 +167,10 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           {isUp ? "Sign in" : "Create a free account"}
         </Link>
       </p>
-      {isUp && <p className="mt-4 text-center text-[11px] leading-relaxed text-white/30">By creating an account you agree to our Terms of Service and Privacy Policy.</p>}
+      {isUp && <p className="mt-4 text-center text-[11px] leading-relaxed text-white/30">By creating an account you agree to our{" "}
+          <Link href="/terms" className="underline hover:text-white/60">Terms of Service</Link> and{" "}
+          <Link href="/privacy" className="underline hover:text-white/60">Privacy Policy</Link>.
+        </p>}
     </motion.div>
   );
 }

@@ -6,7 +6,7 @@ import { researchFor, resolveCitations, sourcesBlock, type ResearchSource } from
 import { SECTIONS, SECTION_BY_KEY, TOTAL_SECTIONS, normalize, type SectionKey } from "@/lib/report/schema";
 
 const CONCURRENCY = 4;
-const STALE_MS = 10 * 60_000;
+import { STALE_MS } from "@/lib/server/recovery";
 const MIN_SECTIONS_FOR_SUCCESS = 9;
 
 const SYSTEM = `You are VentureForge AI — a senior startup analyst, ex-McKinsey and ex-VC, specialising in the Indian market.
@@ -209,14 +209,16 @@ export async function generateReport(reportId: string) {
   const ok = succeeded >= MIN_SECTIONS_FOR_SUCCESS && !failed.includes("summary");
 
   await db.$transaction(async (tx) => {
-    await tx.report.update({
-      where: { id: reportId },
+    // Only finalise if we still own the run — stale-run recovery may already have failed + refunded it.
+    const owned = await tx.report.updateMany({
+      where: { id: reportId, status: "PROCESSING" },
       data: {
         status: ok ? "DONE" : "FAILED",
         generationTimeMs: Date.now() - started,
         errorMessage: ok ? null : "Our AI analysts couldn't finish this report. Your credits have been refunded — please try again.",
       },
     });
+    if (owned.count === 0) return;
     if (!ok) {
       await tx.user.update({ where: { id: report.userId }, data: { credits: { increment: REPORT_CREDIT_COST } } });
       await tx.usageLog.create({ data: { userId: report.userId, action: "credits.refund", metadata: { reportId, credits: REPORT_CREDIT_COST } } });

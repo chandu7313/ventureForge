@@ -247,8 +247,8 @@ export function Footer() {
 
   const cols = [
     { h: "Product", l: [["Features", "#product"], ["How it works", "#how"], ["Sample report", "#report"], ["Pricing", "#pricing"]] },
-    { h: "Resources", l: [["FAQ", "#faq"], ["Guides", "#"], ["Case studies", "#"], ["Help center", "#"]] },
-    { h: "Company", l: [["About", "#"], ["Contact", "#"], ["Privacy", "#"], ["Terms", "#"]] },
+    { h: "Resources", l: [["FAQ", "#faq"], ["Contact support", "/contact"], ["Refund policy", "/refund-policy"]] },
+    { h: "Legal", l: [["Privacy policy", "/privacy"], ["Terms of service", "/terms"], ["Refunds & cancellation", "/refund-policy"], ["Contact", "/contact"]] },
   ];
 
   return (

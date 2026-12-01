@@ -34,8 +34,8 @@ enum ReportStatus {
 }
 
 enum ReportType {
-  VALIDATION      // Layer 1 — basic idea validation
-  BUSINESS_DNA    // Full Business DNA report (all 27 modules)
+  VALIDATION // Layer 1 — basic idea validation
+  BUSINESS_DNA // Full Business DNA report (all 27 modules)
 }
 
 enum Industry {
@@ -90,25 +90,27 @@ enum Verdict {
 // ─────────────────────────────────────────────
 
 model User {
-  id                    String             @id @default(cuid())
-  email                 String             @unique
-  password              String
-  name                  String?
-  avatarUrl             String?
-  credits               Int                @default(1000)
-  plan                  SubscriptionPlan   @default(FREE)
-  reportsThisMonth      Int                @default(0)
-  reportsResetAt        DateTime?
+  id                String           @id @default(cuid())
+  email             String           @unique
+  password          String
+  name              String?
+  avatarUrl         String?
+  credits           Int              @default(1000)
+  plan              SubscriptionPlan @default(FREE)
+  reportsThisMonth  Int              @default(0)
+  reportsResetAt    DateTime?
+  passwordChangedAt DateTime? // sessions issued before this are rejected
 
-  createdAt             DateTime           @default(now())
-  updatedAt             DateTime           @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  ideas                 Idea[]
-  reports               Report[]
-  comparisons           Comparison[]
-  payments              Payment[]
-  usageLogs             UsageLog[]
-  subscriptions         Subscription[]
+  ideas               Idea[]
+  reports             Report[]
+  comparisons         Comparison[]
+  payments            Payment[]
+  usageLogs           UsageLog[]
+  subscriptions       Subscription[]
+  passwordResetTokens PasswordResetToken[]
 
   @@index([email])
   @@index([createdAt])
@@ -116,29 +118,29 @@ model User {
 }
 
 model Idea {
-  id           String     @id @default(cuid())
-  userId       String
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name         String
-  problem      String     @db.Text
+  problem      String    @db.Text
   targetUsers  String
   industry     Industry
-  geography    Geography  @default(PAN_INDIA)
-  stage        String     @default("idea") // idea, mvp, growth
-  teamSize     Int        @default(1)
-  budget       String     @default("< ₹5L")
-  primarySkill String?    // e.g. "Engineering", "Sales", "Design"
+  geography    Geography @default(PAN_INDIA)
+  stage        String    @default("idea") // idea, mvp, growth
+  teamSize     Int       @default(1)
+  budget       String    @default("< ₹5L")
+  primarySkill String? // e.g. "Engineering", "Sales", "Design"
 
   // VentureForge AI — expanded fields for Business DNA
-  country      String     @default("India")
-  state        String?    // Indian state for compliance mapping
-  businessType String?    // product, service, manufacturing, trading, export
+  country      String  @default("India")
+  state        String? // Indian state for compliance mapping
+  businessType String? // product, service, manufacturing, trading, export
 
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  reports      Report[]
+  reports Report[]
 
   @@index([userId])
   @@index([industry])
@@ -146,90 +148,90 @@ model Idea {
 }
 
 model Report {
-  id            String       @id @default(cuid())
-  ideaId        String
-  idea          Idea         @relation(fields: [ideaId], references: [id], onDelete: Cascade)
-  userId        String
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  ideaId String
+  idea   Idea   @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  status        ReportStatus @default(PENDING)
-  reportType    ReportType   @default(BUSINESS_DNA)
+  status     ReportStatus @default(PENDING)
+  reportType ReportType   @default(BUSINESS_DNA)
 
   // ─── AI Startup Score™ (6-dimension proprietary scoring) ───
-  ideaScore           Int?    // Overall idea clarity (0–100)
-  marketScore         Int?    // Market potential (0–100)
-  moatScore           Int?    // Competitive advantage / scalability (0–100)
-  riskScore           Int?    // Risk assessment (0–100, higher = safer)
-  investorScore       Int?    // Investor attractiveness (0–100)
-  revenueScore        Int?    // Revenue feasibility (0–100)
-  overallScore        Int?    // Overall success probability (0–100)
-  verdict             Verdict?
+  ideaScore     Int? // Overall idea clarity (0–100)
+  marketScore   Int? // Market potential (0–100)
+  moatScore     Int? // Competitive advantage / scalability (0–100)
+  riskScore     Int? // Risk assessment (0–100, higher = safer)
+  investorScore Int? // Investor attractiveness (0–100)
+  revenueScore  Int? // Revenue feasibility (0–100)
+  overallScore  Int? // Overall success probability (0–100)
+  verdict       Verdict?
 
   // ─── Layer 1: Validation Intelligence (Agent outputs) ───
-  marketData          Json?   // Market Analyst: TAM/SAM/SOM, ICP, tailwinds
-  competitorData      Json?   // Competitor Scout: competitors, SWOT, positioning
-  riskData            Json?   // Risk Intelligence: 5-category risk matrix
-  successPrediction   Json?   // Success Predictor: survival, funding, growth probability
+  marketData        Json? // Market Analyst: TAM/SAM/SOM, ICP, tailwinds
+  competitorData    Json? // Competitor Scout: competitors, SWOT, positioning
+  riskData          Json? // Risk Intelligence: 5-category risk matrix
+  successPrediction Json? // Success Predictor: survival, funding, growth probability
 
   // ─── Layer 2: Business Formation Engine ───
-  businessFormationData   Json?   // Legal structure recommendation, pros/cons
-  complianceData          Json?   // Registration & compliance checklist
-  taxPlanData             Json?   // Tax & accounting planner
-  bankingSetupData        Json?   // Business banking recommendations
-  productServiceData      Json?   // Product/service planner
-  infrastructureData      Json?   // Infrastructure requirements & costs
-  teamData                Json?   // Team Builder: org chart, hiring roadmap
-  technologyData          Json?   // Technology stack planner
-  brandingData            Json?   // Website & branding generator
-  supplierData            Json?   // Supplier & vendor intelligence
-  sopData                 Json?   // SOP Generator output
-  fundingData             Json?   // Funding & capital planner
-  financialData           Json?   // Financial projections: P&L, cash flow
+  businessFormationData Json? // Legal structure recommendation, pros/cons
+  complianceData        Json? // Registration & compliance checklist
+  taxPlanData           Json? // Tax & accounting planner
+  bankingSetupData      Json? // Business banking recommendations
+  productServiceData    Json? // Product/service planner
+  infrastructureData    Json? // Infrastructure requirements & costs
+  teamData              Json? // Team Builder: org chart, hiring roadmap
+  technologyData        Json? // Technology stack planner
+  brandingData          Json? // Website & branding generator
+  supplierData          Json? // Supplier & vendor intelligence
+  sopData               Json? // SOP Generator output
+  fundingData           Json? // Funding & capital planner
+  financialData         Json? // Financial projections: P&L, cash flow
 
   // ─── Layer 2 continued: GTM, MVP, Pitch ───
-  gtmData             Json?   // Go-to-market planner
-  mvpData             Json?   // MVP Builder output
-  pitchDeckData       Json?   // Investor-ready pitch deck
-  investorMatchData   Json?   // Investor match engine
-  monetizationData    Json?   // Monetization strategy from VC Agent
-  investorData        Json?   // VC dimensions from VC Agent
-  pitchData           Json?   // Legacy pitch slides field
+  gtmData           Json? // Go-to-market planner
+  mvpData           Json? // MVP Builder output
+  pitchDeckData     Json? // Investor-ready pitch deck
+  investorMatchData Json? // Investor match engine
+  monetizationData  Json? // Monetization strategy from VC Agent
+  investorData      Json? // VC dimensions from VC Agent
+  pitchData         Json? // Legacy pitch slides field
 
   // ─── Layer 3: Growth & Monitoring ───
-  digitalTwinData     Json?   // Startup Digital Twin simulation
-  launchChecklistData Json?   // Step-by-step launch checklist
+  digitalTwinData     Json? // Startup Digital Twin simulation
+  launchChecklistData Json? // Step-by-step launch checklist
 
   // ─── Visualizations & Synthesis ───
-  personaData         Json?   // Customer personas
-  swotData            Json?   // SWOT + PESTLE analysis
-  businessModelData   Json?   // Business model canvas, pricing, customer journey
+  personaData       Json? // Customer personas
+  swotData          Json? // SWOT + PESTLE analysis
+  businessModelData Json? // Business model canvas, pricing, customer journey
 
-  diagramData         Json?   // Mermaid & ReactFlow diagram configurations
-  chartData           Json?   // ECharts rendering configurations
-  aiRecommendations   Json?   // Top AI recommended actions
+  diagramData       Json? // Mermaid & ReactFlow diagram configurations
+  chartData         Json? // ECharts rendering configurations
+  aiRecommendations Json? // Top AI recommended actions
 
   // ─── Operational metadata ───
-  generationTimeMs    Int?
-  tokensUsed          Int?    @default(0)
-  errorMessage        String?
+  generationTimeMs Int?
+  tokensUsed       Int?    @default(0)
+  errorMessage     String?
 
   // ─── Progressive generation tracking ───
-  totalSections       Int?      @default(30)
-  completedSections   Int?      @default(0)
-  failedSectionIds    String[]  @default([])
-  cancelledAt         DateTime?
+  totalSections     Int?      @default(30)
+  completedSections Int?      @default(0)
+  failedSectionIds  String[]  @default([])
+  cancelledAt       DateTime?
 
   // ─── Sharing ───
-  shareToken    String?   @unique
-  isPublic      Boolean   @default(false)
-  sharedAt      DateTime?
+  shareToken String?   @unique
+  isPublic   Boolean   @default(false)
+  sharedAt   DateTime?
 
-  deletedAt     DateTime?   // Soft delete
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  deletedAt DateTime? // Soft delete
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
-  comparisonsAsA Comparison[] @relation("ReportA")
-  comparisonsAsB Comparison[] @relation("ReportB")
+  comparisonsAsA Comparison[]  @relation("ReportA")
+  comparisonsAsB Comparison[]  @relation("ReportB")
   chatMessages   ChatMessage[]
 
   @@index([userId])
@@ -243,17 +245,17 @@ model Report {
 }
 
 model Comparison {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   reportAId String
-  reportA   Report   @relation("ReportA", fields: [reportAId], references: [id], onDelete: Cascade)
+  reportA   Report @relation("ReportA", fields: [reportAId], references: [id], onDelete: Cascade)
   reportBId String
-  reportB   Report   @relation("ReportB", fields: [reportBId], references: [id], onDelete: Cascade)
+  reportB   Report @relation("ReportB", fields: [reportBId], references: [id], onDelete: Cascade)
 
-  winner    String?  // reportAId or reportBId
-  analysis  Json?    // Structured AI comparison output
+  winner   String? // reportAId or reportBId
+  analysis Json? // Structured AI comparison output
 
   createdAt DateTime @default(now())
 
@@ -264,21 +266,21 @@ model Comparison {
 }
 
 model Payment {
-  id                String   @id @default(cuid())
-  userId            String
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  razorpayOrderId   String   @unique
+  razorpayOrderId   String  @unique
   razorpayPaymentId String?
-  amount            Int      // Amount in paise (INR)
-  currency          String   @default("INR")
-  plan              Plan?    // Legacy: subscription plan this payment is for
-  pack              String?  // Credit pack purchased: STARTER | PRO | AGENCY
-  credits           Int?     // Credits granted by this payment
-  status            String   @default("created") // created, captured, failed, refunded
+  amount            Int // Amount in paise (INR)
+  currency          String  @default("INR")
+  plan              Plan? // Legacy: subscription plan this payment is for
+  pack              String? // Credit pack purchased: STARTER | PRO | AGENCY
+  credits           Int? // Credits granted by this payment
+  status            String  @default("created") // created, captured, failed, refunded
 
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId])
   @@index([razorpayOrderId])
@@ -287,22 +289,22 @@ model Payment {
 }
 
 model Subscription {
-  id              String           @id @default(cuid())
-  userId          String
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  plan            SubscriptionPlan
-  razorpaySubId   String?          @unique
-  amount          Int              // Amount in paise (INR)
-  currency        String           @default("INR")
-  isActive        Boolean          @default(true)
+  plan          SubscriptionPlan
+  razorpaySubId String?          @unique
+  amount        Int // Amount in paise (INR)
+  currency      String           @default("INR")
+  isActive      Boolean          @default(true)
 
-  startsAt        DateTime         @default(now())
-  expiresAt       DateTime
-  cancelledAt     DateTime?
+  startsAt    DateTime  @default(now())
+  expiresAt   DateTime
+  cancelledAt DateTime?
 
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId])
   @@index([razorpaySubId])
@@ -311,12 +313,12 @@ model Subscription {
 }
 
 model ChatMessage {
-  id        String   @id @default(cuid())
-  reportId  String
-  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  id       String @id @default(cuid())
+  reportId String
+  report   Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
 
-  role      String   // "user" | "assistant"
-  content   String   @db.Text
+  role    String // "user" | "assistant"
+  content String @db.Text
 
   createdAt DateTime @default(now())
 
@@ -325,12 +327,12 @@ model ChatMessage {
 }
 
 model UsageLog {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  action    String   // e.g. "report.generate", "idea.create", "payment.success"
-  metadata  Json?    // Arbitrary context (reportId, agentName, duration, etc.)
+  action   String // e.g. "report.generate", "idea.create", "payment.success"
+  metadata Json? // Arbitrary context (reportId, agentName, duration, etc.)
 
   createdAt DateTime @default(now())
 
@@ -338,4 +340,38 @@ model UsageLog {
   @@index([action])
   @@index([createdAt])
   @@index([userId, action])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique // sha256 of the emailed token; the raw token is never stored
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Fixed-window counters shared by every server instance.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String?
+  message   String   @db.Text
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

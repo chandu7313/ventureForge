@@ -16,10 +16,10 @@ export async function signToken(userId: string): Promise<string> {
     .sign(secret());
 }
 
-export async function verifyToken(token: string): Promise<{ userId: string } | null> {
+export async function verifyToken(token: string): Promise<{ userId: string; iat: number } | null> {
   try {
     const { payload } = await jwtVerify(token, secret());
-    return typeof payload.userId === "string" ? { userId: payload.userId } : null;
+    return typeof payload.userId === "string" ? { userId: payload.userId, iat: payload.iat ?? 0 } : null;
   } catch {
     return null;
   }
@@ -39,7 +39,10 @@ export async function getUser(request: Request) {
   if (!token) return null;
   const payload = await verifyToken(token);
   if (!payload) return null;
-  return db.user.findUnique({ where: { id: payload.userId } });
+  const user = await db.user.findUnique({ where: { id: payload.userId } });
+  // Sessions issued before the last password change/reset are no longer valid.
+  if (user?.passwordChangedAt && payload.iat * 1000 < user.passwordChangedAt.getTime() - 1000) return null;
+  return user;
 }
 
 /** Issue the session as an httpOnly cookie (never readable from JS). */

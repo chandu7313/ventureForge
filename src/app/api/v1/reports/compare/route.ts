@@ -47,7 +47,7 @@ export const GET = route(async (req) => {
 
   let analysis = cached?.analysis as any;
   if (!analysis) {
-    rateLimit(`compare:${user.id}`, 10, 60 * 60_000);
+    await rateLimit(`compare:${user.id}`, 10, 60 * 60_000);
     const { data } = await generateJSON(
       "You are a pragmatic Indian early-stage VC comparing two startup ideas for the same founder.",
       `Idea A: ${JSON.stringify(brief(ra))}

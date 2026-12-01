@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { env } from "@/lib/server/env";
 import { aiConfigured } from "@/lib/ai/providers";
+import { emailEnabled } from "@/lib/server/email";
+import { turnstileEnabled } from "@/lib/server/turnstile";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +18,8 @@ export async function GET() {
     jwtSecret: (process.env.JWT_SECRET || "").length >= 32,
     ai: aiConfigured(),
     webResearch: !!(process.env.TAVILY_API_KEY || "").trim(),
+    email: emailEnabled(),
+    botProtection: turnstileEnabled() && !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     googleAuth: !!env.googleClientId(),
     payments: !!(env.razorpayKeyId() && env.razorpayKeySecret()),
     appUrl: !!(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL),

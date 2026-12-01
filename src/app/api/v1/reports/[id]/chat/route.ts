@@ -29,7 +29,7 @@ export const GET = route<Ctx>(async (req, { params }) => {
 
 export const POST = route<Ctx>(async (req, { params }) => {
   const { user, report } = await ownedReport(req, params.id);
-  rateLimit(`chat:${user.id}`, 30, 60 * 60_000);
+  await rateLimit(`chat:${user.id}`, 30, 60 * 60_000);
   const { message } = await readJson(req);
   const content = v.str(message, "Message", { min: 1, max: 2000 })!;
 

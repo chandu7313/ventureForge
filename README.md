@@ -53,6 +53,9 @@ Where most tools stop at simple idea validation, VentureForge AI goes all the wa
 | Auth | Email/password (bcrypt) + Google OAuth, JWT in an httpOnly cookie, edge middleware |
 | AI | Multi-provider router — OpenRouter, Groq, Gemini (optional local Ollama) with automatic fallback |
 | Research | Tavily live web search — market, competitor, legal and funding sections cite real sources |
+| Security | Cloudflare Turnstile bot protection, Postgres-backed rate limiting, bcrypt, httpOnly sessions revoked on password change |
+| Email | SMTP (Brevo) — password reset, welcome email, contact-form notifications |
+| Ops | `/api/health` checks, Vercel Analytics & Speed Insights, GitHub Actions CI (typecheck + build) |
 | Payments | Razorpay orders, signature verification and webhooks |
 | Hosting | Vercel (serverless functions with background work via `waitUntil`) |
 
@@ -82,6 +85,15 @@ Browser ──► Next.js middleware (JWT check) ──► App pages (dashboard,
 
 Key files: `src/lib/report/schema.ts` (section types, prompts, normalizers), `src/lib/ai/orchestrator.ts`,
 `src/lib/ai/providers.ts`, `src/lib/server/http.ts` (errors, validation, rate limiting), `src/middleware.ts`.
+
+## Production hardening
+
+- **Bot protection:** Cloudflare Turnstile on sign-in, sign-up, password reset and the contact form (verified server-side, bound to IP and action).
+- **Rate limiting:** fixed-window counters stored in Postgres, so limits hold across every serverless instance; fails open if the store is down.
+- **Self-healing generation:** reports stuck after a server timeout are failed and refunded exactly once; a run can't finalise a report it no longer owns.
+- **Accounts:** password reset with single-use, 30-minute, hashed tokens; resetting or changing a password signs out all other sessions.
+- **Trust pages:** Privacy Policy, Terms, Refund Policy and Contact (required by Razorpay for live payments).
+- **SEO:** metadata, sitemap, robots rules and a generated social-share image.
 
 ## Quick Start (Development)
 

@@ -24,7 +24,7 @@ export const POST = route<{ params: { id: string; section: string } }>(async (re
 
   if (params.section === "all") {
     if (report.status !== "FAILED") throw badRequest("Only failed reports can be fully re-run. Regenerate individual sections instead.");
-    rateLimit(`report:create:${user.id}`, 6, 60 * 60_000);
+    await rateLimit(`report:create:${user.id}`, 6, 60 * 60_000);
     const charged = await db.user.updateMany({
       where: { id: user.id, credits: { gte: REPORT_CREDIT_COST } },
       data: { credits: { decrement: REPORT_CREDIT_COST } },
@@ -36,7 +36,7 @@ export const POST = route<{ params: { id: string; section: string } }>(async (re
 
   const key = params.section as SectionKey;
   if (!SECTION_BY_KEY[key]) throw badRequest("Unknown section");
-  rateLimit(`section:${user.id}`, 12, 60 * 60_000);
+  await rateLimit(`section:${user.id}`, 12, 60 * 60_000);
   await regenerateSection(report.id, key);
   return NextResponse.json({ ok: true, mode: "section", section: key });
 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { User } from "@prisma/client";
 import { getUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 
 /** Error type that maps directly to an HTTP response. */
 export class HttpError extends Error {
@@ -60,29 +61,43 @@ export async function readJson<T = any>(req: Request): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-/* ── Rate limiting (fixed window, in-memory per instance) ──────────── */
-const buckets = new Map<string, { count: number; reset: number }>();
-
-export function rateLimit(key: string, limit: number, windowMs: number) {
-  const now = Date.now();
-  const b = buckets.get(key);
-  if (!b || b.reset < now) {
-    buckets.set(key, { count: 1, reset: now + windowMs });
-    if (buckets.size > 10_000) {
-      buckets.forEach((v, k) => {
-        if (v.reset < now) buckets.delete(k);
-      });
-    }
+/* ── Rate limiting ────────────────────────────────────────────────────
+ * Fixed-window counters stored in Postgres so limits hold across every
+ * serverless instance (an in-memory Map only counts per instance).
+ * One atomic upsert per check. If the database is unreachable we fail
+ * open — rate limiting must never take the whole app down.           */
+export async function rateLimit(key: string, limit: number, windowMs: number) {
+  const k = key.slice(0, 200);
+  const windowSec = Math.max(1, Math.round(windowMs / 1000));
+  let row: { count: number; resetAt: Date } | undefined;
+  try {
+    const rows = await db.$queryRaw<{ count: number; resetAt: Date }[]>`
+      INSERT INTO "RateLimit" ("key", "count", "resetAt")
+      VALUES (${k}, 1, now() + make_interval(secs => ${windowSec}))
+      ON CONFLICT ("key") DO UPDATE SET
+        "count"   = CASE WHEN "RateLimit"."resetAt" < now() THEN 1 ELSE "RateLimit"."count" + 1 END,
+        "resetAt" = CASE WHEN "RateLimit"."resetAt" < now() THEN EXCLUDED."resetAt" ELSE "RateLimit"."resetAt" END
+      RETURNING "count", "resetAt"`;
+    row = rows[0];
+    // Opportunistic cleanup of expired windows (~1% of calls).
+    if (Math.random() < 0.01) await db.$executeRaw`DELETE FROM "RateLimit" WHERE "resetAt" < now() - interval '1 hour'`;
+  } catch (err) {
+    console.warn("[rate-limit] store unavailable, allowing request:", err instanceof Error ? err.message.slice(0, 120) : err);
     return;
   }
-  b.count += 1;
-  if (b.count > limit) throw tooMany();
+  if (row && row.count > limit) {
+    const secs = Math.max(1, Math.ceil((new Date(row.resetAt).getTime() - Date.now()) / 1000));
+    const wait = secs >= 120 ? `${Math.ceil(secs / 60)} minutes` : `${secs} seconds`;
+    throw tooMany(`Too many attempts — please try again in ${wait}.`);
+  }
 }
 
+/** Client IP as set by the platform edge (Vercel overwrites these headers, so they can't be spoofed there). */
 export function clientIp(req: Request) {
   return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     req.headers.get("x-real-ip") ||
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "local"
   );
 }

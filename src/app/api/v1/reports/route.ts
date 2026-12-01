@@ -7,6 +7,7 @@ import { runInBackground } from "@/lib/server/background";
 import { generateReport } from "@/lib/ai/orchestrator";
 import { aiConfigured } from "@/lib/ai/providers";
 import { TOTAL_SECTIONS } from "@/lib/report/schema";
+import { recoverStaleReports } from "@/lib/server/recovery";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -20,6 +21,7 @@ export const GET = route(async (req) => {
   const page = v.int(url.searchParams.get("page"), "page", { min: 1, max: 1000, fallback: 1 });
   const limit = v.int(url.searchParams.get("limit"), "limit", { min: 1, max: 100, fallback: 20 });
   const where = { userId: user.id, deletedAt: null };
+  await recoverStaleReports({ userId: user.id });
 
   const [items, total] = await Promise.all([
     db.report.findMany({
@@ -40,7 +42,7 @@ export const GET = route(async (req) => {
 
 export const POST = route(async (req) => {
   const user = await requireUser(req);
-  rateLimit(`report:create:${user.id}`, 6, 60 * 60_000);
+  await rateLimit(`report:create:${user.id}`, 6, 60 * 60_000);
   if (!aiConfigured()) throw new HttpError(503, "AI generation is temporarily unavailable. Please try again later.");
 
   const body = await readJson(req);
