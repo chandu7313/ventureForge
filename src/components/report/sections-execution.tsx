@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { Briefcase, CalendarClock, ChevronLeft, ChevronRight, ExternalLink, Gavel, Landmark, Presentation, Rocket, Server, Star, Wrench } from "lucide-react";
 import type { ComplianceData, FundingData, OperationsData, RoadmapData, TeamData } from "@/lib/report/schema";
 import { Badge, Bullets, Card, EASE, fmt, goodLevelTone } from "@/components/app/ui";
-import { CHART_COLORS, Item, KV, Panel, Prose, SectionTitle, tooltipStyle } from "./kit";
+import { CHART_COLORS, Item, KV, Panel, Prose, SectionTitle, SourcesList, tooltipStyle } from "./kit";
 
 type Common = { onRegenerate?: () => void; regenerating?: boolean };
 
@@ -15,7 +15,7 @@ type Common = { onRegenerate?: () => void; regenerating?: boolean };
 export function ComplianceSection({ data, ...rest }: { data: ComplianceData } & Common) {
   return (
     <div>
-      <SectionTitle icon={Gavel} title="Legal & compliance" subtitle="Entity structure, registrations and taxes for India" {...rest} />
+      <SectionTitle icon={Gavel} title="Legal & compliance" subtitle="Entity structure, registrations and taxes for India" sources={data.sources} {...rest} />
       <Item>
         <Card glow className="p-6">
           <Badge tone="green">Recommended structure</Badge>
@@ -111,6 +111,7 @@ export function ComplianceSection({ data, ...rest }: { data: ComplianceData } & 
           </Panel>
         </Item>
       </div>
+      <SourcesList sources={data.sources} />
     </div>
   );
 }
@@ -269,7 +270,7 @@ export function FundingSection({ data, ...rest }: { data: FundingData } & Common
   const s = data.pitchDeck[slide];
   return (
     <div>
-      <SectionTitle icon={Landmark} title="Funding & pitch" subtitle="How much to raise, from whom, and how to tell the story" {...rest} />
+      <SectionTitle icon={Landmark} title="Funding & pitch" subtitle="How much to raise, from whom, and how to tell the story" sources={data.sources} {...rest} />
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
         <Item>
           <Panel title="Capital plan" className="h-full">
@@ -352,6 +353,7 @@ export function FundingSection({ data, ...rest }: { data: FundingData } & Common
           </Panel>
         </Item>
       )}
+      <SourcesList sources={data.sources} />
     </div>
   );
 }

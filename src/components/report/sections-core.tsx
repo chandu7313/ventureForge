@@ -28,7 +28,7 @@ import {
 import { AlertTriangle, Banknote, CheckCircle2, Crosshair, Globe2, Lightbulb, Quote, Radar as RadarIcon, Target, TrendingUp, Users } from "lucide-react";
 import type { CompetitorData, FinancialData, MarketData, PersonaData, SummaryData } from "@/lib/report/schema";
 import { Badge, Bullets, Card, Meter, ScoreRing, fmt, levelTone, scoreColor, verdictTone } from "@/components/app/ui";
-import { CHART_COLORS, Item, KV, Panel, Prose, SectionTitle, axisTick, tooltipStyle } from "./kit";
+import { CHART_COLORS, Item, KV, Panel, Prose, SectionTitle, SourcesList, axisTick, tooltipStyle } from "./kit";
 
 type Common = { onRegenerate?: () => void; regenerating?: boolean };
 
@@ -126,7 +126,7 @@ export function MarketSection({ data, ...rest }: { data: MarketData } & Common) 
   ];
   return (
     <div>
-      <SectionTitle icon={Globe2} title="Market analysis" subtitle="Market size, growth and the forces shaping demand" {...rest} />
+      <SectionTitle icon={Globe2} title="Market analysis" subtitle="Market size, growth and the forces shaping demand" sources={data.sources} {...rest} />
       <div className="grid gap-3 sm:grid-cols-4">
         <KV label="TAM" value={fmt.crore(data.tam.inrCr)} sub={data.tam.usdM ? fmt.usdM(data.tam.usdM) : undefined} />
         <KV label="SAM" value={fmt.crore(data.sam.inrCr)} sub={data.sam.usdM ? fmt.usdM(data.sam.usdM) : undefined} />
@@ -232,6 +232,7 @@ export function MarketSection({ data, ...rest }: { data: MarketData } & Common) 
           </Panel>
         </Item>
       </div>
+      <SourcesList sources={data.sources} />
     </div>
   );
 }
@@ -241,7 +242,7 @@ export function CompetitorsSection({ data, ideaName, ...rest }: { data: Competit
   const points = data.competitors.map((c) => ({ x: c.priceScore, y: c.qualityScore, z: c.threat === "High" ? 400 : c.threat === "Medium" ? 250 : 140, name: c.name, threat: c.threat }));
   return (
     <div>
-      <SectionTitle icon={RadarIcon} title="Competitor intelligence" subtitle={`Who ${ideaName} is up against, and where the gaps are`} {...rest} />
+      <SectionTitle icon={RadarIcon} title="Competitor intelligence" subtitle={`Who ${ideaName} is up against, and where the gaps are`} sources={data.sources} {...rest} />
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <Item>
           <Panel title="Positioning map" className="h-full">
@@ -316,6 +317,7 @@ export function CompetitorsSection({ data, ideaName, ...rest }: { data: Competit
           </Item>
         ))}
       </div>
+      <SourcesList sources={data.sources} />
     </div>
   );
 }

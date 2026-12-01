@@ -15,6 +15,7 @@ const AGENT: Partial<Record<SectionKey, string>> = {
 
 const TIPS = [
   "Specialised AI agents are researching your idea in parallel.",
+  "Market, competitor, legal and funding sections are grounded in live web research — with every source cited.",
   "Market sizing uses both top-down and bottom-up estimates.",
   "Your investment-committee verdict is written last, after every other section.",
   "You can leave this page — we'll keep working and save everything.",

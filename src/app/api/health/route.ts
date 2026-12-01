@@ -15,6 +15,7 @@ export async function GET() {
     databaseUrl: !!process.env.DATABASE_URL,
     jwtSecret: (process.env.JWT_SECRET || "").length >= 32,
     ai: aiConfigured(),
+    webResearch: !!(process.env.TAVILY_API_KEY || "").trim(),
     googleAuth: !!env.googleClientId(),
     payments: !!(env.razorpayKeyId() && env.razorpayKeySecret()),
     appUrl: !!(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL),

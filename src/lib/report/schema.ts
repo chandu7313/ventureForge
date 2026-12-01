@@ -27,6 +27,11 @@ const level = (x: unknown): "High" | "Medium" | "Low" => {
 };
 
 /* ── Types ────────────────────────────────────────────────────────── */
+/** A web source retrieved by live research and cited by the model. */
+export interface Source { title: string; url: string }
+const sources = (x: unknown): Source[] =>
+  arr(x, (v) => ({ title: s(v?.title), url: s(v?.url) }), 8).filter((v) => /^https:\/\//.test(v.url));
+
 export interface MarketSize { inrCr: number; usdM: number; rationale: string }
 export interface MarketData {
   tam: MarketSize; sam: MarketSize; som: MarketSize; cagr: number;
@@ -34,12 +39,13 @@ export interface MarketData {
   segments: { name: string; sharePct: number; description: string }[];
   growth: { year: number; valueInrCr: number }[];
   tailwinds: string[]; headwinds: string[];
+  sources?: Source[];
 }
 export interface Competitor {
   name: string; type: "Direct" | "Indirect"; description: string; pricing: string; funding: string;
   strengths: string[]; weaknesses: string[]; priceScore: number; qualityScore: number; threat: "High" | "Medium" | "Low";
 }
-export interface CompetitorData { competitors: Competitor[]; positioning: string; differentiators: string[]; gaps: string[] }
+export interface CompetitorData { competitors: Competitor[]; positioning: string; differentiators: string[]; gaps: string[]; sources?: Source[] }
 export interface Persona {
   name: string; age: string; occupation: string; location: string; income: string; bio: string;
   goals: string[]; painPoints: string[]; channels: string[]; buyingTriggers: string[]; quote: string; willingnessToPay: string;
@@ -80,6 +86,7 @@ export interface ComplianceData {
   registrations: { name: string; authority: string; mandatory: boolean; cost: string; timeline: string; link: string }[];
   taxes: { name: string; rate: string; notes: string }[];
   ongoing: { task: string; frequency: string }[];
+  sources?: Source[];
 }
 export interface TeamData {
   founders: { role: string; focus: string; responsibilities: string[] }[];
@@ -99,6 +106,7 @@ export interface FundingData {
   options: { name: string; type: string; amount: string; suitability: "High" | "Medium" | "Low"; notes: string }[];
   useOfFunds: { category: string; pct: number }[];
   pitchDeck: { title: string; points: string[] }[];
+  sources?: Source[];
 }
 export interface RoadmapData {
   phases: { name: string; timeline: string; goal: string; tasks: { task: string; category: string; owner: string }[] }[];
@@ -120,6 +128,7 @@ export const normalize = {
     segments: arr(d?.segments, (x) => ({ name: s(x?.name), sharePct: clamp(n(x?.sharePct ?? x?.share), 0, 100), description: s(x?.description) }), 6),
     growth: arr(d?.growth, (x) => ({ year: n(x?.year), valueInrCr: n(x?.valueInrCr ?? x?.value) }), 8).filter((g) => g.year > 0),
     tailwinds: strs(d?.tailwinds, 6), headwinds: strs(d?.headwinds, 6),
+    sources: sources(d?.sources),
   }),
   competitors: (d: any): CompetitorData => ({
     competitors: arr(d?.competitors, (c) => ({
@@ -129,6 +138,7 @@ export const normalize = {
       priceScore: clamp(n(c?.priceScore, 5), 1, 10), qualityScore: clamp(n(c?.qualityScore, 5), 1, 10), threat: level(c?.threat),
     }) as Competitor, 8),
     positioning: s(d?.positioning), differentiators: strs(d?.differentiators, 6), gaps: strs(d?.gaps, 6),
+    sources: sources(d?.sources),
   }),
   personas: (d: any): PersonaData => ({
     personas: arr(d?.personas, (p) => ({
@@ -189,6 +199,7 @@ export const normalize = {
     }), 10),
     taxes: arr(d?.taxes, (x) => ({ name: s(x?.name), rate: s(x?.rate), notes: s(x?.notes) }), 6),
     ongoing: arr(d?.ongoing, (x) => ({ task: s(x?.task), frequency: s(x?.frequency) }), 8),
+    sources: sources(d?.sources),
   }),
   team: (d: any): TeamData => ({
     founders: arr(d?.founders, (x) => ({ role: s(x?.role), focus: s(x?.focus), responsibilities: strs(x?.responsibilities, 5) }), 4),
@@ -208,6 +219,7 @@ export const normalize = {
     options: arr(d?.options, (x) => ({ name: s(x?.name), type: s(x?.type), amount: s(x?.amount), suitability: level(x?.suitability), notes: s(x?.notes) }), 8),
     useOfFunds: arr(d?.useOfFunds, (x) => ({ category: s(x?.category), pct: clamp(n(x?.pct), 0, 100) }), 6),
     pitchDeck: arr(d?.pitchDeck, (x) => ({ title: s(x?.title), points: strs(x?.points, 4) }), 12),
+    sources: sources(d?.sources),
   }),
   roadmap: (d: any): RoadmapData => ({
     phases: arr(d?.phases, (p) => ({
@@ -242,7 +254,10 @@ export interface SectionDef { key: SectionKey; title: string; column: ReportColu
 export const SECTIONS: SectionDef[] = [
   {
     key: "market", title: "Market Analysis", column: "marketData",
-    focus: "Size the market top-down and bottom-up for India, citing the logic behind each number.",
+    focus: `Size the market for THIS product — what the target customers would spend on this kind of solution — not the size of the customers' whole industry.
+Prefer bottom-up logic (number of target customers × realistic annual spend per customer) and sanity-check it top-down.
+UNITS: inrCr is ₹ Crore. 1 lakh crore = 1,00,000 Cr. $1 million ≈ ₹8.3 Cr, $1 billion ≈ ₹8,300 Cr. India's entire GDP is only ~3,30,00,000 Cr,
+so a startup's TAM is almost always far below that. usdM is US$ millions and must equal inrCr ÷ 8.3. Ensure SOM ≤ SAM ≤ TAM.`,
     shape: `{ "tam": { "inrCr": number, "usdM": number, "rationale": string }, "sam": {same}, "som": {same, realistic 3-year capture},
   "cagr": number (percent), "analysis": string (3-4 sentences), "icp": string,
   "segments": [{ "name": string, "sharePct": number, "description": string }] (3-4, shares sum to 100),

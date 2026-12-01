@@ -2,7 +2,8 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { RefreshCw } from "lucide-react";
+import { ExternalLink, Globe, RefreshCw } from "lucide-react";
+import type { Source } from "@/lib/report/schema";
 import { Card, EASE } from "@/components/app/ui";
 
 export const CHART_COLORS = ["#2EE59D", "#A78BFA", "#5EEAD4", "#FBBF24", "#F472B6", "#60A5FA", "#FB923C"];
@@ -30,12 +31,14 @@ export function SectionTitle({
   subtitle,
   onRegenerate,
   regenerating,
+  sources,
 }: {
   icon: React.ElementType;
   title: string;
   subtitle?: string;
   onRegenerate?: () => void;
   regenerating?: boolean;
+  sources?: Source[];
 }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -44,7 +47,18 @@ export function SectionTitle({
           <Icon className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="font-lp-display text-2xl font-extrabold tracking-[-0.02em] text-white">{title}</h2>
+          <h2 className="flex flex-wrap items-center gap-2.5 font-lp-display text-2xl font-extrabold tracking-[-0.02em] text-white">
+            {title}
+            {!!sources?.length && (
+              <a
+                href="#sources"
+                className="inline-flex items-center gap-1 rounded-[999px] bg-sky-400/10 px-2 py-0.5 font-body text-[11px] font-semibold tracking-normal text-sky-300 ring-1 ring-inset ring-sky-400/25 hover:bg-sky-400/20"
+                title="Grounded in live web research"
+              >
+                <Globe className="h-3 w-3" /> Web-researched · {sources.length} source{sources.length === 1 ? "" : "s"}
+              </a>
+            )}
+          </h2>
           {subtitle && <p className="mt-0.5 text-sm text-white/45">{subtitle}</p>}
         </div>
       </div>
@@ -120,6 +134,52 @@ export function MissingSection({ title, onRegenerate, regenerating }: { title: s
           <RefreshCw className={`h-4 w-4 ${regenerating ? "animate-spin" : ""}`} /> {regenerating ? "Generating…" : "Generate section"}
         </button>
       )}
+    </Card>
+  );
+}
+
+/** Cited web sources for a researched section. Links are external, untrusted and open safely. */
+export function SourcesList({ sources }: { sources?: Source[] }) {
+  if (!sources?.length) return null;
+  return (
+    <Card id="sources" className="mt-4 scroll-mt-24 p-5 sm:p-6">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-lp-display text-[15px] font-bold text-white">
+          <Globe className="h-4 w-4 text-sky-300" /> Sources
+        </h3>
+        <span className="text-[11px] text-white/35">Live web research · verify before relying on figures</span>
+      </div>
+      <ol className="grid gap-2 md:grid-cols-2">
+        {sources.map((src, i) => {
+          let host = "";
+          try {
+            host = new URL(src.url).hostname.replace(/^www\./, "");
+          } catch {
+            return null;
+          }
+          return (
+            <li key={src.url}>
+              <a
+                href={src.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="group flex items-start gap-3 rounded-[12px] border border-white/[0.07] bg-white/[0.02] p-3 transition-colors hover:border-sky-400/30 hover:bg-sky-400/[0.04]"
+              >
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px] bg-white/[0.06] font-lp-mono text-[10px] font-bold text-white/60">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-[13px] font-medium leading-snug text-white/85 group-hover:text-white">{src.title}</span>
+                  <span className="mt-1 flex items-center gap-1.5 text-[11px] text-white/40">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`https://www.google.com/s2/favicons?domain=${host}&sz=32`} alt="" width={12} height={12} className="rounded-[3px]" loading="lazy" />
+                    {host}
+                  </span>
+                </span>
+                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/25 group-hover:text-sky-300" />
+              </a>
+            </li>
+          );
+        })}
+      </ol>
     </Card>
   );
 }

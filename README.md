@@ -52,6 +52,7 @@ Where most tools stop at simple idea validation, VentureForge AI goes all the wa
 | Data | PostgreSQL + Prisma ORM |
 | Auth | Email/password (bcrypt) + Google OAuth, JWT in an httpOnly cookie, edge middleware |
 | AI | Multi-provider router — OpenRouter, Groq, Gemini (optional local Ollama) with automatic fallback |
+| Research | Tavily live web search — market, competitor, legal and funding sections cite real sources |
 | Payments | Razorpay orders, signature verification and webhooks |
 | Hosting | Vercel (serverless functions with background work via `waitUntil`) |
 
@@ -64,6 +65,9 @@ Browser ──► Next.js middleware (JWT check) ──► App pages (dashboard,
             │
             ├── POST /reports  → atomically charge 100 credits → create idea + report
             │        └── background: AI orchestrator
+            │              ├── live web research (Tavily) for market · competitors · legal · funding
+            │              │     → numbered sources injected as untrusted data; model cites numbers,
+            │              │       which are resolved back to the real URLs (no invented links)
             │              ├── 13 specialist sections in parallel (concurrency 4)
             │              │     market · competitors · personas · financials · SWOT/PESTLE
             │              │     business model · GTM · risks · legal · team · ops · funding · roadmap
