@@ -1,94 +1,79 @@
-import { NextResponse } from 'next/server'
-import { db } from '../../../../lib/db'
-import { getUser } from '../../../../lib/auth'
+import { NextResponse } from "next/server";
+import { Industry } from "@prisma/client";
+import { db } from "@/lib/db";
+import { REPORT_CREDIT_COST } from "@/lib/server/env";
+import { HttpError, rateLimit, readJson, requireUser, route, v } from "@/lib/server/http";
+import { runInBackground } from "@/lib/server/background";
+import { generateReport } from "@/lib/ai/orchestrator";
+import { aiConfigured } from "@/lib/ai/providers";
+import { TOTAL_SECTIONS } from "@/lib/report/schema";
 
-export async function GET(request: Request) {
-  try {
-    const user = await getUser(request)
-    if (!user) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
-    }
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
-    const { searchParams } = new URL(request.url)
-    const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '10')
+const INDUSTRIES = Object.values(Industry);
+const GEOS = ["INDIA_TIER1", "INDIA_TIER2_3", "PAN_INDIA", "SOUTH_ASIA", "SOUTHEAST_ASIA", "GLOBAL"] as const;
 
-    const skip = (page - 1) * limit
+export const GET = route(async (req) => {
+  const user = await requireUser(req);
+  const url = new URL(req.url);
+  const page = v.int(url.searchParams.get("page"), "page", { min: 1, max: 1000, fallback: 1 });
+  const limit = v.int(url.searchParams.get("limit"), "limit", { min: 1, max: 100, fallback: 20 });
+  const where = { userId: user.id, deletedAt: null };
 
-    const [items, total] = await Promise.all([
-      db.report.findMany({
-        where: { userId: user.id, deletedAt: null },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
-        include: { idea: true }
-      }),
-      db.report.count({
-        where: { userId: user.id, deletedAt: null },
-      }),
-    ])
-
-    return NextResponse.json({
-      items,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
+  const [items, total] = await Promise.all([
+    db.report.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      select: {
+        id: true, status: true, createdAt: true, updatedAt: true, overallScore: true, marketScore: true, revenueScore: true,
+        moatScore: true, riskScore: true, investorScore: true, verdict: true, completedSections: true, totalSections: true,
+        isPublic: true, idea: { select: { id: true, name: true, industry: true, problem: true, stage: true, budget: true } },
       },
-    })
-  } catch (error) {
-    console.error('Error fetching reports:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
-}
+    }),
+    db.report.count({ where }),
+  ]);
+  return NextResponse.json({ items, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } });
+});
 
-export async function POST(request: Request) {
-  try {
-    const user = await getUser(request)
-    if (!user) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
+export const POST = route(async (req) => {
+  const user = await requireUser(req);
+  rateLimit(`report:create:${user.id}`, 6, 60 * 60_000);
+  if (!aiConfigured()) throw new HttpError(503, "AI generation is temporarily unavailable. Please try again later.");
+
+  const body = await readJson(req);
+  const ideaInput = {
+    name: v.str(body.name, "Startup name", { min: 2, max: 80 })!,
+    problem: v.str(body.problem ?? body.description, "Idea description", { min: 30, max: 2000 })!,
+    targetUsers: v.str(body.targetUsers ?? body.targetAudience, "Target customers", { min: 3, max: 300 })!,
+    industry: v.oneOf(body.industry, INDUSTRIES, "OTHER") as Industry,
+    geography: v.oneOf(body.geography, GEOS, "PAN_INDIA"),
+    stage: v.oneOf(body.stage, ["IDEA", "MVP", "GROWTH"] as const, "IDEA").toLowerCase(),
+    teamSize: v.int(body.teamSize, "Team size", { min: 1, max: 500, fallback: 1 }),
+    budget: v.str(body.budget, "Budget", { max: 40, optional: true }) || "< ₹5L",
+    state: v.str(body.state, "State", { max: 60, optional: true }),
+    businessType: v.str(body.businessType, "Business type", { max: 40, optional: true }),
+    primarySkill: v.str(body.primarySkill, "Primary skill", { max: 60, optional: true }),
+  };
+
+  const report = await db.$transaction(async (tx) => {
+    const charged = await tx.user.updateMany({
+      where: { id: user.id, credits: { gte: REPORT_CREDIT_COST } },
+      data: { credits: { decrement: REPORT_CREDIT_COST }, reportsThisMonth: { increment: 1 } },
+    });
+    if (charged.count === 0) {
+      throw new HttpError(402, `You need ${REPORT_CREDIT_COST} credits to generate a report. Top up on the Billing page.`);
     }
+    const idea = await tx.idea.create({ data: { ...ideaInput, userId: user.id } });
+    const created = await tx.report.create({
+      data: { userId: user.id, ideaId: idea.id, status: "PENDING", reportType: "BUSINESS_DNA", totalSections: TOTAL_SECTIONS },
+    });
+    await tx.usageLog.create({ data: { userId: user.id, action: "report.create", metadata: { reportId: created.id, credits: REPORT_CREDIT_COST } } });
+    return created;
+  });
 
-    const body = await request.json()
-    let ideaId = body.ideaId
-    if (!ideaId) {
-      const idea = await db.idea.create({
-        data: {
-          userId: user.id,
-          name: body.ideaTitle || body.name || 'New Idea',
-          problem: body.ideaDescription || body.problem || 'Not specified',
-          targetUsers: body.targetAudience || body.targetUsers || 'General',
-          industry: body.industry || 'OTHER',
-          budget: body.budget || '< ₹5L',
-        }
-      })
-      ideaId = idea.id
-    }
-
-    const report = await db.report.create({
-      data: {
-        userId: user.id,
-        ideaId,
-        status: 'PENDING',
-        reportType: 'BUSINESS_DNA',
-      }
-    })
-
-    const authHeaders: any = {}
-    const authHeader = request.headers.get('Authorization')
-    if (authHeader) authHeaders['Authorization'] = authHeader
-    const cookieHeader = request.headers.get('cookie')
-    if (cookieHeader) authHeaders['cookie'] = cookieHeader
-
-    fetch(new URL(`/api/v1/reports/${report.id}/generate`, request.url).toString(), {
-      method: 'POST',
-      headers: authHeaders
-    }).catch(e => console.error("Background generation fetch failed:", e))
-
-    return NextResponse.json(report)
-  } catch (error) {
-    console.error('Error creating report:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
-}
+  runInBackground(() => generateReport(report.id));
+  return NextResponse.json({ id: report.id, reportId: report.id }, { status: 201 });
+});

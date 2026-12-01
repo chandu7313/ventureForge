@@ -1,62 +1,53 @@
-import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
-import { signToken } from '@/lib/auth'
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { signToken, withSession } from "@/lib/auth";
+import { env } from "@/lib/server/env";
+import { HttpError, clientIp, publicUser, rateLimit, readJson, route, unauthorized, v } from "@/lib/server/http";
 
-export async function POST(request: Request) {
-  try {
-    const { credential } = await request.json()
-    if (!credential) {
-      return NextResponse.json({ message: 'Missing credential' }, { status: 400 })
-    }
+/**
+ * Accepts a Google OAuth access token (implicit flow) or ID token, verifies it
+ * was issued for OUR client id and that the email is verified, then signs in.
+ */
+export const POST = route(async (req) => {
+  rateLimit(`google:${clientIp(req)}`, 20, 60_000);
+  const { credential } = await readJson(req);
+  const token = v.str(credential, "Credential", { max: 4096 })!;
+  const clientId = env.googleClientId();
+  if (!clientId) throw new HttpError(503, "Google sign-in is not configured");
 
-    let email: string | undefined
-    let name: string | undefined
+  const isIdToken = token.split(".").length === 3;
+  const info = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?${isIdToken ? "id_token" : "access_token"}=${encodeURIComponent(token)}`,
+    { cache: "no-store" }
+  ).then((r) => (r.ok ? r.json() : null));
 
-    console.log('[Google Auth] Received credential:', credential ? `${credential.substring(0, 15)}... (len ${credential.length})` : 'null')
+  if (!info) throw unauthorized("Google sign-in failed. Please try again.");
+  const audience = info.aud || info.azp || info.issued_to;
+  if (audience !== clientId) throw unauthorized("Google token was not issued for this app");
+  const verified = info.email_verified === true || info.email_verified === "true" || info.verified_email === true;
+  if (!info.email || !verified) throw unauthorized("Your Google email address is not verified");
 
-    if (credential.includes('.')) {
-      // ID Token (JWT format)
-      console.log('[Google Auth] Validating as ID Token via tokeninfo...')
-      const tokenInfoRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`)
-      const tokenInfo = await tokenInfoRes.json()
-      console.log('[Google Auth] tokeninfo response:', tokenInfo)
-      email = tokenInfo.email
-      name = tokenInfo.name
-    } else {
-      // Access Token (OAuth2 userinfo format)
-      console.log('[Google Auth] Validating as Access Token via userinfo...')
-      const googleRes = await fetch(`https://www.googleapis.com/oauth2/v3/userinfo`, {
-        headers: { Authorization: `Bearer ${credential}` }
-      })
-      const googleData = await googleRes.json()
-      console.log('[Google Auth] userinfo status:', googleRes.status, 'data:', googleData)
-      email = googleData.email
-      name = googleData.name
-    }
-
-    if (!email) {
-      console.warn('[Google Auth] No email extracted from Google response!')
-      return NextResponse.json({ message: 'Invalid google token' }, { status: 401 })
-    }
-
-    name = name || 'Google User'
-
-    let user = await db.user.findUnique({ where: { email } })
-    if (!user) {
-      user = await db.user.create({
-        data: {
-          email,
-          name,
-          password: '', // No password for OAuth
-          plan: 'FREE',
-        },
-      })
-    }
-
-    const token = await signToken(user.id)
-    return NextResponse.json({ token, user: { id: user.id, email: user.email, name: user.name } })
-  } catch (error) {
-    console.error('Google Auth error:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
+  let name: string | undefined = info.name;
+  let picture: string | undefined = info.picture;
+  if (!isIdToken) {
+    const profile = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    }).then((r) => (r.ok ? r.json() : null));
+    name = profile?.name || name;
+    picture = profile?.picture || picture;
   }
-}
+
+  const email = String(info.email).toLowerCase();
+  let user = await db.user.findUnique({ where: { email } });
+  if (!user) {
+    user = await db.user.create({
+      data: { email, name: name || email.split("@")[0], avatarUrl: picture, password: "", plan: "FREE" },
+    });
+    await db.usageLog.create({ data: { userId: user.id, action: "user.signup", metadata: { method: "google" } } });
+  } else if (!user.avatarUrl && picture) {
+    user = await db.user.update({ where: { id: user.id }, data: { avatarUrl: picture } });
+  }
+
+  return withSession(NextResponse.json({ user: publicUser(user) }), await signToken(user.id));
+});

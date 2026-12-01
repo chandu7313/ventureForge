@@ -1,162 +1,114 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from 'react';
-import { apiClient } from '@/lib/api-client';
-import Link from 'next/link';
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { CartesianGrid, Cell, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { clsx } from "clsx";
+import { Radar, Search } from "lucide-react";
+import { apiClient } from "@/lib/api-client";
+import type { Competitor } from "@/lib/report/schema";
+import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Skeleton, inputCls, levelTone } from "@/components/app/ui";
+
+type Item = Competitor & { reportId: string; ideaName: string; industry: string };
+const COLORS = ["#2EE59D", "#A78BFA", "#5EEAD4", "#FBBF24", "#F472B6", "#60A5FA"];
 
 export default function CompetitorsPage() {
-  const [reports, setReports] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [filterType, setFilterType] = useState<'All' | 'Direct' | 'Indirect'>('All');
-
-  useEffect(() => {
-    async function fetchReports() {
-      try {
-        const res = await apiClient('/api/v1/reports?limit=100');
-        const doneReports = (res.data || []).filter((r: any) => r.status === 'DONE' || r.status === 'COMPLETED');
-        setReports(doneReports);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchReports();
-  }, []);
-
-  const competitors = useMemo(() => {
-    const map = new Map<string, any>();
-
-    reports.forEach(report => {
-      const comps = report.competitorData?.competitors || [];
-      comps.forEach((c: any) => {
-        // Deduplicate by lowercased name
-        const key = c.name.toLowerCase();
-        if (!map.has(key)) {
-          map.set(key, {
-            ...c,
-            sourceReportId: report.id,
-            sourceIdeaName: report.idea?.name || 'Unknown Idea',
-          });
-        }
-      });
-    });
-
-    return Array.from(map.values());
-  }, [reports]);
-
-  const filteredCompetitors = useMemo(() => {
-    return competitors.filter(c => {
-      const matchSearch = c.name.toLowerCase().includes(search.toLowerCase()) || 
-                          (c.weakness || '').toLowerCase().includes(search.toLowerCase());
-      const matchType = filterType === 'All' || c.type === filterType;
-      return matchSearch && matchType;
-    });
-  }, [competitors, search, filterType]);
+  const { data, isLoading } = useQuery<{ items: Item[] }>({ queryKey: ["competitors"], queryFn: () => apiClient("/api/v1/competitors") });
+  const [q, setQ] = useState("");
+  const [idea, setIdea] = useState("all");
+  const [threat, setThreat] = useState("all");
+  const items = data?.items ?? [];
+  const ideas = useMemo(() => Array.from(new Set(items.map((i) => i.ideaName))), [items]);
+  const filtered = items.filter(
+    (c) =>
+      (idea === "all" || c.ideaName === idea) &&
+      (threat === "all" || c.threat === threat) &&
+      (!q || `${c.name} ${c.description}`.toLowerCase().includes(q.toLowerCase()))
+  );
+  const colorOf = (name: string) => COLORS[Math.max(0, ideas.indexOf(name)) % COLORS.length];
 
   return (
-    <div className="flex-1 ml-64 p-10 pl-16 flex flex-col gap-8 max-w-7xl min-h-screen">
-      <header className="flex justify-between items-end">
-        <div className="flex flex-col gap-2">
-          <span className="font-body text-sm font-medium text-on-surface-variant uppercase tracking-widest">
-            Market Intelligence
-          </span>
-          <h1 className="font-headline text-5xl font-extrabold tracking-tight text-on-surface">
-            Saved Competitors
-          </h1>
-          <p className="text-on-surface-variant font-body max-w-2xl mt-2">
-            An aggregated view of all market players identified across your validated startup ideas.
-          </p>
-        </div>
-      </header>
+    <div className="space-y-8">
+      <PageHeader eyebrow="Market intelligence" title="Competitor radar" subtitle="Every competitor our AI has mapped across your ideas, in one place." />
 
-      {/* Filters & Search */}
-      <section className="bg-surface-container-lowest p-4 rounded-xl ambient-shadow flex gap-4 items-center border border-outline-variant/20">
-        <div className="relative flex-1 max-w-md">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-          <input 
-            type="text"
-            placeholder="Search by name or weakness..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-surface-container rounded-lg border-0 focus:ring-2 focus:ring-primary text-on-surface text-sm"
-          />
-        </div>
-        <div className="flex bg-surface-container rounded-lg p-1">
-          {['All', 'Direct', 'Indirect'].map(type => (
-            <button
-              key={type}
-              onClick={() => setFilterType(type as any)}
-              className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${filterType === type ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'}`}
-            >
-              {type}
-            </button>
-          ))}
-        </div>
-        <div className="ml-auto text-sm font-bold text-on-surface-variant">
-          {filteredCompetitors.length} Found
-        </div>
-      </section>
-
-      {/* Grid */}
-      {loading ? (
-        <div className="flex items-center justify-center p-20">
-          <span className="material-symbols-outlined animate-spin text-4xl text-primary">sync</span>
-        </div>
-      ) : filteredCompetitors.length === 0 ? (
-        <div className="bg-surface-container-low p-10 rounded-2xl text-center flex flex-col items-center justify-center border border-outline-variant/20">
-          <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4">person_search</span>
-          <h3 className="text-xl font-bold text-on-surface mb-2">No competitors found</h3>
-          <p className="text-on-surface-variant text-sm">Try adjusting your search or validate a new idea.</p>
-        </div>
+      {isLoading ? (
+        <Skeleton className="h-[420px] rounded-[20px]" />
+      ) : items.length === 0 ? (
+        <Card>
+          <EmptyState icon={Radar} title="No competitors mapped yet" body="Complete a report and its competitor intelligence will show up here." action={<Button href="/validate/new">Create a report</Button>} />
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCompetitors.map((c, i) => (
-            <div key={i} className="bg-surface-container-lowest p-6 rounded-2xl ambient-shadow flex flex-col gap-4 border border-outline-variant/20 hover:border-primary/30 transition-colors group">
-              <div className="flex justify-between items-start">
-                <h3 className="text-xl font-headline font-bold text-on-surface">{c.name}</h3>
-                <span className={`px-2 py-1 text-[10px] uppercase font-bold tracking-wider rounded ${c.type === 'Direct' ? 'bg-error/10 text-error' : 'bg-[#3b82f6]/10 text-[#3b82f6]'}`}>
-                  {c.type}
-                </span>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <div>
-                  <p className="text-[10px] text-on-surface-variant uppercase font-bold">Funding Stage</p>
-                  <p className="text-on-surface font-medium">{c.fundingStage}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-on-surface-variant uppercase font-bold">Total Funding</p>
-                  <p className="text-on-surface font-medium">{c.totalFunding}</p>
-                </div>
-              </div>
-
-              <div className="bg-surface-container-low p-3 rounded-lg border border-outline-variant/10">
-                <p className="text-[10px] text-on-surface-variant uppercase font-bold mb-1">Identified Weakness</p>
-                <p className="text-sm text-on-surface line-clamp-3">{c.weakness || 'Unknown'}</p>
-              </div>
-
-              <div className="mt-auto pt-4 flex justify-between items-center border-t border-outline-variant/10">
-                <div className="flex flex-col">
-                  <span className="text-[10px] text-on-surface-variant uppercase font-bold">Appeared in</span>
-                  <Link href={`/report/${c.sourceReportId}`} className="text-xs text-primary font-medium hover:underline flex items-center gap-1">
-                    {c.sourceIdeaName}
-                    <span className="material-symbols-outlined text-[14px]">open_in_new</span>
-                  </Link>
-                </div>
-                <a 
-                  href={`https://google.com/search?q=${encodeURIComponent(c.name + ' startup website')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-surface-container-high text-on-surface hover:bg-primary-container hover:text-on-primary-container px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined text-[14px]">language</span> Web
-                </a>
-              </div>
+        <>
+          <Card className="p-6">
+            <CardHeader icon={Radar} title="Price vs quality landscape" subtitle={`${filtered.length} competitors · bubble size = threat level`} />
+            <div className="mt-4 h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 0 }}>
+                  <CartesianGrid stroke="rgba(255,255,255,0.05)" />
+                  <XAxis type="number" dataKey="priceScore" domain={[0, 10]} tick={{ fill: "rgba(255,255,255,0.45)", fontSize: 11 }} label={{ value: "Price →", position: "insideBottom", offset: -10, fill: "rgba(255,255,255,0.4)", fontSize: 11 }} />
+                  <YAxis type="number" dataKey="qualityScore" domain={[0, 10]} tick={{ fill: "rgba(255,255,255,0.45)", fontSize: 11 }} width={40} />
+                  <ZAxis type="number" dataKey="z" range={[80, 420]} />
+                  <Tooltip
+                    content={({ payload }) => {
+                      const p = payload?.[0]?.payload as Item | undefined;
+                      return p ? (
+                        <div className="rounded-[10px] border border-white/10 bg-[#0c1211] px-3 py-2 text-xs text-white">
+                          <p className="font-semibold">{p.name}</p>
+                          <p className="text-white/50">vs {p.ideaName}</p>
+                        </div>
+                      ) : null;
+                    }}
+                  />
+                  <Scatter data={filtered.map((c) => ({ ...c, z: c.threat === "High" ? 400 : c.threat === "Medium" ? 240 : 120 }))}>
+                    {filtered.map((c, i) => (
+                      <Cell key={i} fill={colorOf(c.ideaName)} fillOpacity={0.7} />
+                    ))}
+                  </Scatter>
+                </ScatterChart>
+              </ResponsiveContainer>
             </div>
-          ))}
-        </div>
+            <div className="mt-2 flex flex-wrap gap-3">
+              {ideas.map((n) => (
+                <span key={n} className="flex items-center gap-1.5 text-xs text-white/55">
+                  <span className="h-2.5 w-2.5 rounded-[999px]" style={{ background: colorOf(n) }} /> {n}
+                </span>
+              ))}
+            </div>
+          </Card>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+              <input className={clsx(inputCls, "pl-9")} placeholder="Search competitors…" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <select className={clsx(inputCls, "sm:w-56")} value={idea} onChange={(e) => setIdea(e.target.value)}>
+              <option value="all" className="bg-[#0c1211]">All ideas</option>
+              {ideas.map((n) => <option key={n} value={n} className="bg-[#0c1211]">{n}</option>)}
+            </select>
+            <select className={clsx(inputCls, "sm:w-40")} value={threat} onChange={(e) => setThreat(e.target.value)}>
+              {["all", "High", "Medium", "Low"].map((t) => <option key={t} value={t} className="bg-[#0c1211]">{t === "all" ? "Any threat" : `${t} threat`}</option>)}
+            </select>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((c, i) => (
+              <Card key={`${c.reportId}-${c.name}-${i}`} className="p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-lp-display text-[16px] font-bold text-white">{c.name}</p>
+                    <p className="text-xs text-white/40">{[c.type, c.pricing].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <Badge tone={levelTone(c.threat)}>{c.threat}</Badge>
+                </div>
+                <p className="mt-2.5 line-clamp-3 text-[13px] leading-relaxed text-white/55">{c.description}</p>
+                <Link href={`/report/${c.reportId}?tab=competitors`} className="mt-3 inline-flex items-center gap-1.5 text-xs text-white/45 hover:text-white">
+                  <span className="h-2 w-2 rounded-[999px]" style={{ background: colorOf(c.ideaName) }} /> Competes with {c.ideaName}
+                </Link>
+              </Card>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

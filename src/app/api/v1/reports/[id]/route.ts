@@ -1,55 +1,26 @@
-import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
-import { getUser } from '@/lib/auth'
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { notFound, requireUser, route } from "@/lib/server/http";
 
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const user = await getUser(request)
-    if (!user) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
-    }
+export const dynamic = "force-dynamic";
+type Ctx = { params: { id: string } };
 
-    const { id } = params
-    
-    const report = await db.report.findUnique({
-      where: { id, userId: user.id, deletedAt: null },
-      include: { idea: true }
-    })
+export const GET = route<Ctx>(async (req, { params }) => {
+  const user = await requireUser(req);
+  const report = await db.report.findFirst({
+    where: { id: params.id, userId: user.id, deletedAt: null },
+    include: { idea: true },
+  });
+  if (!report) throw notFound("Report not found");
+  return NextResponse.json(report);
+});
 
-    if (!report) {
-      return NextResponse.json({ message: 'Report not found' }, { status: 404 })
-    }
-
-    return NextResponse.json(report)
-  } catch (error) {
-    console.error('Error fetching report:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
-}
-
-export async function DELETE(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const user = await getUser(request)
-    if (!user) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
-    }
-
-    const { id } = params
-    
-    await db.report.update({
-      where: { id, userId: user.id },
-      data: { deletedAt: new Date() }
-    })
-
-    return NextResponse.json({ success: true })
-  } catch (error) {
-    console.error('Error deleting report:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
-}
+export const DELETE = route<Ctx>(async (req, { params }) => {
+  const user = await requireUser(req);
+  const res = await db.report.updateMany({
+    where: { id: params.id, userId: user.id, deletedAt: null },
+    data: { deletedAt: new Date(), isPublic: false, shareToken: null },
+  });
+  if (res.count === 0) throw notFound("Report not found");
+  return NextResponse.json({ ok: true });
+});

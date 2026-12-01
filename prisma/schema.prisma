@@ -200,6 +200,10 @@ model Report {
   launchChecklistData Json?   // Step-by-step launch checklist
 
   // ─── Visualizations & Synthesis ───
+  personaData         Json?   // Customer personas
+  swotData            Json?   // SWOT + PESTLE analysis
+  businessModelData   Json?   // Business model canvas, pricing, customer journey
+
   diagramData         Json?   // Mermaid & ReactFlow diagram configurations
   chartData           Json?   // ECharts rendering configurations
   aiRecommendations   Json?   // Top AI recommended actions
@@ -268,7 +272,9 @@ model Payment {
   razorpayPaymentId String?
   amount            Int      // Amount in paise (INR)
   currency          String   @default("INR")
-  plan              Plan     // The plan this payment is for
+  plan              Plan?    // Legacy: subscription plan this payment is for
+  pack              String?  // Credit pack purchased: STARTER | PRO | AGENCY
+  credits           Int?     // Credits granted by this payment
   status            String   @default("created") // created, captured, failed, refunded
 
   createdAt         DateTime @default(now())

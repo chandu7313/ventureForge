@@ -319,3 +319,13 @@
 @media (prefers-reduced-motion: reduce) {
   .lp-marquee, .lp-aurora, .lp-gradient-text, .lp-conic-border::before, .lp-shimmer-btn, .lp-caret { animation: none !important; }
 }
+
+/* ── Report PDF export ────────────────────────────────────────────── */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { background: #050807 !important; }
+  .lp-print, .lp-print * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .lp-print section { break-inside: auto; page-break-before: always; }
+  .lp-print section:first-of-type { page-break-before: auto; }
+  .lp-print .lp-aurora { display: none; }
+}

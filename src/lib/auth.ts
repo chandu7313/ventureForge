@@ -1,46 +1,60 @@
-import { SignJWT, jwtVerify } from 'jose'
-import { db } from './db'
+import { SignJWT, jwtVerify } from "jose";
+import { NextResponse } from "next/server";
+import { db } from "./db";
+import { env } from "./server/env";
 
-const secretKey = new TextEncoder().encode(process.env.JWT_SECRET || 'fallback-secret-min-32-characters')
+export const AUTH_COOKIE = "token";
+const MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+const secret = () => new TextEncoder().encode(env.jwtSecret);
 
 export async function signToken(userId: string): Promise<string> {
-  return await new SignJWT({ userId })
-    .setProtectedHeader({ alg: 'HS256' })
+  return new SignJWT({ userId })
+    .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime('7d')
-    .sign(secretKey)
+    .setExpirationTime(`${MAX_AGE_SECONDS}s`)
+    .sign(secret());
 }
 
 export async function verifyToken(token: string): Promise<{ userId: string } | null> {
   try {
-    const { payload } = await jwtVerify(token, secretKey)
-    return payload as { userId: string }
-  } catch (error) {
-    return null
+    const { payload } = await jwtVerify(token, secret());
+    return typeof payload.userId === "string" ? { userId: payload.userId } : null;
+  } catch {
+    return null;
   }
 }
 
+function readToken(request: Request): string | null {
+  const authHeader = request.headers.get("authorization");
+  if (authHeader?.startsWith("Bearer ")) return authHeader.slice(7).trim() || null;
+  const cookieHeader = request.headers.get("cookie");
+  if (!cookieHeader) return null;
+  const match = cookieHeader.match(/(?:^|;\s*)token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export async function getUser(request: Request) {
-  let token = ''
-  
-  const authHeader = request.headers.get('Authorization')
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.split(' ')[1]
-  } else {
-    // Check cookies (for Server Components / API Routes using cookies)
-    const cookieHeader = request.headers.get('cookie')
-    if (cookieHeader) {
-      const match = cookieHeader.match(/token=([^;]+)/)
-      if (match) token = match[1]
-    }
-  }
+  const token = readToken(request);
+  if (!token) return null;
+  const payload = await verifyToken(token);
+  if (!payload) return null;
+  return db.user.findUnique({ where: { id: payload.userId } });
+}
 
-  if (!token) return null
+/** Issue the session as an httpOnly cookie (never readable from JS). */
+export function withSession(res: NextResponse, token: string) {
+  res.cookies.set(AUTH_COOKIE, token, {
+    httpOnly: true,
+    secure: env.isProd,
+    sameSite: "lax",
+    path: "/",
+    maxAge: MAX_AGE_SECONDS,
+  });
+  return res;
+}
 
-  const payload = await verifyToken(token)
-  if (!payload) return null
-
-  return await db.user.findUnique({
-    where: { id: payload.userId }
-  })
+export function clearSession(res: NextResponse) {
+  res.cookies.set(AUTH_COOKIE, "", { httpOnly: true, secure: env.isProd, sameSite: "lax", path: "/", maxAge: 0 });
+  return res;
 }

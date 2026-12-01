@@ -1,186 +1,130 @@
-import * as React from "react";
-import Link from "next/link";
-import { cookies } from "next/headers";
-import { verifyToken } from "@/lib/auth";
-import { db } from "@/lib/db";
+"use client";
 
-export const metadata = {
-  title: "Settings | VentureForge AI",
-  description: "Manage your institutional profile and preferences.",
-};
+import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { KeyRound, ShieldAlert, UserRound } from "lucide-react";
+import { apiClient } from "@/lib/api-client";
+import { logout, useMe, useRefreshMe } from "@/hooks/useMe";
+import { Avatar } from "@/components/app/AppShell";
+import { Badge, Button, Card, CardHeader, Field, PageHeader, inputCls } from "@/components/app/ui";
 
-export default async function SettingsPage() {
-  const cookieStore = cookies();
-  const token = cookieStore.get('token')?.value;
-  let user = null;
-  
-  if (token) {
-    const payload = await verifyToken(token);
-    if (payload) {
-      user = await db.user.findUnique({ where: { id: payload.userId } });
+export default function SettingsPage() {
+  const { data: me } = useMe();
+  const refresh = useRefreshMe();
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [pwd, setPwd] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+  const [pwdBusy, setPwdBusy] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (me?.name) setName(me.name);
+  }, [me?.name]);
+
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await apiClient("/api/v1/users/me", { method: "PATCH", data: { name } });
+      refresh();
+      toast.success("Profile updated");
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
     }
-  }
+  };
 
-  const name = user?.name || "Startup Founder";
-  const email = user?.email || "founder@startup.com";
-  const avatarInitials = name.substring(0, 2).toUpperCase();
+  const changePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pwd.newPassword !== pwd.confirm) return toast.error("New passwords don't match");
+    setPwdBusy(true);
+    try {
+      await apiClient("/api/v1/users/password", { method: "POST", data: pwd });
+      setPwd({ currentPassword: "", newPassword: "", confirm: "" });
+      refresh();
+      toast.success(me?.hasPassword ? "Password changed" : "Password set — you can now sign in with email too");
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setPwdBusy(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (!confirm("This permanently deletes your account, ideas, reports and chats. Continue?")) return;
+    setDeleting(true);
+    try {
+      await apiClient("/api/v1/users/me", { method: "DELETE", data: { confirm: confirmEmail } });
+      toast.success("Account deleted");
+      await logout();
+    } catch (err: any) {
+      toast.error(err.message);
+      setDeleting(false);
+    }
+  };
+
   return (
-    <div className="bg-surface text-on-surface h-screen overflow-hidden flex font-body">
+    <div className="space-y-8">
+      <PageHeader eyebrow="Account" title="Settings" subtitle="Manage your profile, security and data." />
 
-
-      {/* Main Content Canvas */}
-      <main className="md:ml-64 flex-1 h-screen overflow-y-auto bg-surface relative">
-        {/* Inner Settings Navigation Header (Glassmorphism) */}
-        <header className="sticky top-0 z-30 bg-surface-container-lowest/80 backdrop-blur-xl border-b border-outline-variant/15 px-12 py-6">
-          <div className="max-w-6xl mx-auto flex items-end justify-between">
-            <div>
-              <h1 className="font-headline text-3xl font-extrabold text-on-surface tracking-tight">
-                Account Settings
-              </h1>
-              <p className="font-body text-on-surface-variant mt-2">
-                Manage your institutional profile and preferences.
-              </p>
-            </div>
-            {/* Settings Sub-Nav */}
-            <nav className="flex space-x-8">
-              <a
-                href="#profile"
-                className="font-headline font-bold text-primary border-b-2 border-primary pb-2 px-1"
-              >
-                Profile
-              </a>
-              <a
-                href="#billing"
-                className="font-headline text-on-surface-variant hover:text-primary transition-colors pb-2 px-1"
-              >
-                Billing
-              </a>
-              <a
-                href="#notifications"
-                className="font-headline text-on-surface-variant hover:text-primary transition-colors pb-2 px-1"
-              >
-                Notifications
-              </a>
-              <a
-                href="#api"
-                className="font-headline text-on-surface-variant hover:text-primary transition-colors pb-2 px-1"
-              >
-                API
-              </a>
-            </nav>
+      <Card className="p-6">
+        <CardHeader icon={UserRound} title="Profile" subtitle="How you appear in VentureForge" />
+        <form onSubmit={saveProfile} className="mt-6 grid gap-6 md:grid-cols-[auto_1fr]">
+          <div className="flex flex-col items-center gap-2">
+            <Avatar name={me?.name || me?.email} url={me?.avatarUrl} size={80} />
+            <Badge tone="green">{me?.plan === "FREE" ? "Free plan" : me?.plan}</Badge>
           </div>
-        </header>
-
-        <div className="max-w-6xl mx-auto px-12 py-12 space-y-16">
-          {/* Profile Section */}
-          <section id="profile" className="scroll-mt-32">
-            <h2 className="font-headline text-2xl font-bold text-on-surface mb-8">
-              Institutional Profile
-            </h2>
-            <div className="bg-surface-container-lowest ambient-shadow rounded-xl p-10">
-              <div className="flex items-start space-x-12">
-                {/* Avatar */}
-                <div className="flex flex-col items-center space-y-4">
-                  <div className="w-32 h-32 rounded-full overflow-hidden bg-surface-container-high border-4 border-surface relative group cursor-pointer">
-                    {/* User Avatar */}
-                    <div className="w-full h-full bg-primary-container text-on-primary flex items-center justify-center font-headline text-4xl font-bold">
-                      {avatarInitials}
-                    </div>
-                    <div className="absolute inset-0 bg-primary-container/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <span className="material-symbols-outlined text-white text-3xl">
-                        upload
-                      </span>
-                    </div>
-                  </div>
-                  <span className="font-label text-xs text-on-surface-variant uppercase tracking-wider">
-                    Update Avatar
-                  </span>
-                </div>
-
-                {/* Form Fields */}
-                <div className="flex-1 space-y-8">
-                  <div className="grid grid-cols-2 gap-8">
-                    <div className="border-b border-outline-variant/30 focus-within:border-primary relative pb-1 transition-colors">
-                      <label className="font-label text-xs text-on-surface-variant uppercase tracking-wider block mb-1">
-                        Full Name
-                      </label>
-                      <input
-                        className="w-full bg-transparent border-none p-0 outline-none focus:ring-0 font-body text-base text-on-surface"
-                        type="text"
-                        defaultValue={name}
-                      />
-                    </div>
-                    <div className="border-b border-outline-variant/30 focus-within:border-primary relative pb-1 transition-colors">
-                      <label className="font-label text-xs text-on-surface-variant uppercase tracking-wider block mb-1">
-                        Title / Role
-                      </label>
-                      <input
-                        className="w-full bg-transparent border-none p-0 outline-none focus:ring-0 font-body text-base text-on-surface"
-                        type="text"
-                        defaultValue="Managing Director, Strategy"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="border-b border-outline-variant/30 relative pb-1">
-                    <label className="font-label text-xs text-on-surface-variant uppercase tracking-wider block mb-1">
-                      Institutional Email
-                    </label>
-                    <input
-                      className="w-full bg-transparent border-none p-0 outline-none focus:ring-0 font-body text-base text-on-surface cursor-not-allowed opacity-70"
-                      readOnly
-                      type="email"
-                      defaultValue={email}
-                    />
-                  </div>
-
-                  <div className="border-b border-outline-variant/30 focus-within:border-primary relative pb-1 transition-colors">
-                    <label className="font-label text-xs text-on-surface-variant uppercase tracking-wider block mb-1">
-                      Brief Bio
-                    </label>
-                    <textarea
-                      className="w-full bg-transparent border-none p-0 outline-none focus:ring-0 font-body text-base text-on-surface resize-none"
-                      rows={3}
-                      defaultValue="Focusing on deep-tech validation and sovereign market strategies across APAC regions."
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-label text-xs text-on-surface-variant uppercase tracking-wider block mb-3">
-                      Focus Sectors
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {["FinTech", "DeepTech", "SaaS"].map((sector) => (
-                        <span
-                          key={sector}
-                          className="px-3 py-1 bg-surface-container text-on-surface font-body text-sm rounded-full flex items-center"
-                        >
-                          {sector}{" "}
-                          <span className="material-symbols-outlined text-[16px] ml-1 cursor-pointer hover:text-error transition-colors">
-                            close
-                          </span>
-                        </span>
-                      ))}
-                      <button className="px-3 py-1 border border-outline-variant text-on-surface-variant font-body text-sm rounded-full hover:bg-surface-container-low transition-colors flex items-center">
-                        <span className="material-symbols-outlined text-[16px] mr-1">
-                          add
-                        </span>{" "}
-                        Add Sector
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="pt-4 flex justify-end">
-                    <button className="bg-primary-container text-on-primary font-headline text-sm font-bold py-3 px-8 rounded-md hover:bg-primary-container/90 transition-colors shadow-sm active:scale-95">
-                      Save Changes
-                    </button>
-                  </div>
-                </div>
-              </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Full name">
+              <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={80} required />
+            </Field>
+            <Field label="Email" hint="Can't be changed">
+              <input className={`${inputCls} opacity-60`} value={me?.email || ""} disabled />
+            </Field>
+            <div className="sm:col-span-2">
+              <Button type="submit" loading={saving} disabled={!name || name === me?.name}>
+                Save changes
+              </Button>
             </div>
-          </section>
+          </div>
+        </form>
+      </Card>
+
+      <Card className="p-6">
+        <CardHeader icon={KeyRound} title={me?.hasPassword ? "Change password" : "Set a password"} subtitle={me?.hasPassword ? "Use at least 8 characters with a letter and a number." : "You signed up with Google. Add a password to also sign in with email."} />
+        <form onSubmit={changePassword} className="mt-6 grid gap-4 sm:grid-cols-3">
+          {me?.hasPassword && (
+            <Field label="Current password">
+              <input type="password" autoComplete="current-password" className={inputCls} value={pwd.currentPassword} onChange={(e) => setPwd({ ...pwd, currentPassword: e.target.value })} required />
+            </Field>
+          )}
+          <Field label="New password">
+            <input type="password" autoComplete="new-password" className={inputCls} value={pwd.newPassword} onChange={(e) => setPwd({ ...pwd, newPassword: e.target.value })} minLength={8} required />
+          </Field>
+          <Field label="Confirm new password">
+            <input type="password" autoComplete="new-password" className={inputCls} value={pwd.confirm} onChange={(e) => setPwd({ ...pwd, confirm: e.target.value })} minLength={8} required />
+          </Field>
+          <div className="sm:col-span-3">
+            <Button type="submit" variant="secondary" loading={pwdBusy}>
+              {me?.hasPassword ? "Update password" : "Set password"}
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      <Card className="border-rose-500/20 p-6">
+        <CardHeader icon={ShieldAlert} title="Danger zone" subtitle="Deleting your account removes all ideas, reports, chats and remaining credits. This cannot be undone." />
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Field label={`Type ${me?.email ?? "your email"} to confirm`}>
+            <input className={`${inputCls} sm:w-80`} value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} placeholder={me?.email} />
+          </Field>
+          <Button variant="danger" onClick={deleteAccount} loading={deleting} disabled={confirmEmail !== me?.email}>
+            Delete account
+          </Button>
         </div>
-      </main>
+      </Card>
     </div>
   );
 }

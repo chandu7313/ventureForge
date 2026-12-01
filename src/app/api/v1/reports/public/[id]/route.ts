@@ -1,63 +1,22 @@
-import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { notFound, route } from "@/lib/server/http";
+import { SECTIONS } from "@/lib/report/schema";
 
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const { id } = params
-    
-    // In a real app, you might check if the report is actually marked as "public"
-    // For now, we replicate the existing behavior for shared reports by token (assuming id = token)
-    // The previous implementation used public/:token. Let's assume id is the report id or token.
-    const report = await db.report.findFirst({
-      where: { 
-        OR: [
-          { id },
-          { shareToken: id } // Assuming shareToken exists in schema. If not, just search by id.
-        ],
-        deletedAt: null
-      },
-      select: {
-        id: true,
-        status: true,
-        createdAt: true,
-        idea: true,
-        marketData: true,
-        competitorData: true,
-        riskData: true,
-        successPrediction: true,
-        businessFormationData: true,
-        complianceData: true,
-        taxPlanData: true,
-        bankingSetupData: true,
-        productServiceData: true,
-        infrastructureData: true,
-        teamData: true,
-        technologyData: true,
-        brandingData: true,
-        supplierData: true,
-        sopData: true,
-        fundingData: true,
-        financialData: true,
-        gtmData: true,
-        mvpData: true,
-        pitchDeckData: true,
-        investorMatchData: true,
-        monetizationData: true,
-        investorData: true,
-        pitchData: true,
-      }
-    })
+export const dynamic = "force-dynamic";
 
-    if (!report) {
-      return NextResponse.json({ message: 'Public report not found' }, { status: 404 })
-    }
-
-    return NextResponse.json(report)
-  } catch (error) {
-    console.error('Error fetching public report:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
-}
+/** Public, read-only view of a report the owner explicitly shared. `id` is the share token. */
+export const GET = route<{ params: { id: string } }>(async (_req, { params }) => {
+  if (!params.id || params.id.length < 16) throw notFound("This shared report doesn't exist or is no longer public");
+  const report = await db.report.findFirst({
+    where: { shareToken: params.id, isPublic: true, deletedAt: null, status: "DONE" },
+    select: {
+      id: true, createdAt: true, overallScore: true, marketScore: true, revenueScore: true, moatScore: true, riskScore: true,
+      investorScore: true, verdict: true,
+      idea: { select: { name: true, problem: true, industry: true, targetUsers: true, stage: true, budget: true, geography: true } },
+      ...Object.fromEntries(SECTIONS.map((s) => [s.column, true])),
+    },
+  });
+  if (!report) throw notFound("This shared report doesn't exist or is no longer public");
+  return NextResponse.json(report);
+});

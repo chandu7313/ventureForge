@@ -1,226 +1,174 @@
-import { db } from '../db'
-import { generateWithOllama } from './ollama'
-import { executePrompt } from './cloud'
+import type { Idea, Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { REPORT_CREDIT_COST } from "@/lib/server/env";
+import { generateJSON } from "./providers";
+import { SECTIONS, SECTION_BY_KEY, TOTAL_SECTIONS, normalize, type SectionKey } from "@/lib/report/schema";
 
-export async function generateFullReport(report: any) {
-  // Update status
-  await db.report.update({
-    where: { id: report.id },
-    data: { status: 'PROCESSING' }
-  })
+const CONCURRENCY = 4;
+const STALE_MS = 10 * 60_000;
+const MIN_SECTIONS_FOR_SUCCESS = 9;
+
+const SYSTEM = `You are VentureForge AI — a senior startup analyst, ex-McKinsey and ex-VC, specialising in the Indian market.
+Your analysis is specific to the idea in front of you, quantitatively grounded, and honest (you call out weak ideas).
+Never use placeholder values, lorem ipsum, or generic filler. Use Indian context (₹, Indian cities, regulations, platforms) unless the geography says otherwise.`;
+
+export function ideaContext(idea: Idea) {
+  return [
+    `Startup name: ${idea.name}`,
+    `Problem / idea: ${idea.problem}`,
+    `Target customers: ${idea.targetUsers}`,
+    `Industry: ${idea.industry.replace(/_/g, " ")}`,
+    `Geography: ${idea.geography.replace(/_/g, " ")}${idea.state ? ` (state: ${idea.state})` : ""}`,
+    `Stage: ${idea.stage}`,
+    `Team size: ${idea.teamSize}`,
+    `Budget: ${idea.budget}`,
+    idea.businessType ? `Business type: ${idea.businessType}` : "",
+    idea.primarySkill ? `Founder's primary skill: ${idea.primarySkill}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function sectionPrompt(key: SectionKey, idea: Idea, digest?: string) {
+  const def = SECTION_BY_KEY[key];
+  return `${ideaContext(idea)}
+
+TASK — ${def.title}: ${def.focus}
+${digest ? `\nFindings from the other sections of this report:\n${digest}\n` : ""}
+Return JSON with exactly this shape (types and counts are instructions, not values to copy):
+${def.shape}`;
+}
+
+/** Compact digest of finished sections, fed to the executive summary. */
+function digestFrom(report: Record<string, any>) {
+  const lines: string[] = [];
+  const m = report.marketData ? normalize.market(report.marketData) : null;
+  if (m) lines.push(`Market: TAM ₹${m.tam.inrCr} Cr, SAM ₹${m.sam.inrCr} Cr, SOM ₹${m.som.inrCr} Cr, CAGR ${m.cagr}%. ${m.analysis}`);
+  const c = report.competitorData ? normalize.competitors(report.competitorData) : null;
+  if (c) lines.push(`Competitors: ${c.competitors.map((x) => `${x.name} (${x.threat} threat)`).join(", ")}. Gaps: ${c.gaps.join("; ")}`);
+  const f = report.financialData ? normalize.financial(report.financialData) : null;
+  if (f) lines.push(`Financials: startup cost ₹${f.startupCost.total}L, burn ₹${f.monthlyBurn}L/mo, break-even month ${f.breakEvenMonth}, Y3 revenue ₹${f.projections[2]?.revenue ?? "?"}L, LTV:CAC ${f.unitEconomics.ltvCacRatio.toFixed?.(1)}`);
+  const r = report.riskData ? normalize.risks(report.riskData) : null;
+  if (r) lines.push(`Risks (${r.overall} overall): ${r.risks.slice(0, 4).map((x) => `${x.name} L${x.likelihood}/I${x.impact}`).join(", ")}`);
+  const s = report.swotData ? normalize.swot(report.swotData) : null;
+  if (s) lines.push(`SWOT — strengths: ${s.strengths.slice(0, 3).join("; ")}. Threats: ${s.threats.slice(0, 3).join("; ")}`);
+  return lines.join("\n");
+}
+
+async function runSection(reportId: string, idea: Idea, key: SectionKey, digest?: string) {
+  const def = SECTION_BY_KEY[key];
+  const { data, tokens } = await generateJSON(SYSTEM, sectionPrompt(key, idea, digest));
+  const clean = (normalize as any)[key](data);
+  const update: Prisma.ReportUpdateInput = {
+    [def.column]: clean,
+    completedSections: { increment: 1 },
+    tokensUsed: { increment: tokens },
+  };
+  if (key === "summary") {
+    Object.assign(update, {
+      overallScore: clean.scores.overall,
+      marketScore: clean.scores.market,
+      revenueScore: clean.scores.revenue,
+      moatScore: clean.scores.moat,
+      riskScore: clean.scores.risk,
+      investorScore: clean.scores.investor,
+      ideaScore: clean.scores.overall,
+      verdict: clean.verdict,
+    });
+  }
+  await db.report.update({ where: { id: reportId }, data: update });
+}
+
+async function pool<T>(items: T[], limit: number, fn: (t: T) => Promise<void>) {
+  const queue = [...items];
+  await Promise.all(
+    Array.from({ length: Math.min(limit, queue.length) }, async () => {
+      while (queue.length) await fn(queue.shift()!);
+    })
+  );
+}
+
+/** Atomically claim a report for generation so it never runs twice concurrently. */
+async function claim(reportId: string) {
+  const res = await db.report.updateMany({
+    where: {
+      id: reportId,
+      OR: [
+        { status: { in: ["PENDING", "FAILED"] } },
+        { status: "PROCESSING", updatedAt: { lt: new Date(Date.now() - STALE_MS) } },
+      ],
+    },
+    data: { status: "PROCESSING", completedSections: 0, failedSectionIds: [], totalSections: TOTAL_SECTIONS, errorMessage: null },
+  });
+  return res.count === 1;
+}
+
+export async function generateReport(reportId: string) {
+  if (!(await claim(reportId))) return;
+  const started = Date.now();
+  const report = await db.report.findUnique({ where: { id: reportId }, include: { idea: true } });
+  if (!report) return;
+
+  const failed: SectionKey[] = [];
+  const parallel = SECTIONS.filter((s) => s.key !== "summary").map((s) => s.key);
+
+  await pool(parallel, CONCURRENCY, async (key) => {
+    try {
+      await runSection(reportId, report.idea, key);
+    } catch (err) {
+      failed.push(key);
+      console.error(`[report ${reportId}] section ${key} failed:`, err instanceof Error ? err.message : err);
+      await db.report.update({ where: { id: reportId }, data: { failedSectionIds: { push: key } } }).catch(() => {});
+    }
+  });
 
   try {
-    const hasCloud = !!(process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY);
-    let result: any = {};
+    const fresh = await db.report.findUnique({ where: { id: reportId } });
+    await runSection(reportId, report.idea, "summary", digestFrom(fresh || {}));
+  } catch (err) {
+    failed.push("summary");
+    console.error(`[report ${reportId}] summary failed:`, err);
+    await db.report.update({ where: { id: reportId }, data: { failedSectionIds: { push: "summary" } } }).catch(() => {});
+  }
 
-    if (hasCloud) {
-       const baseContext = `Business Details:\nTitle: ${report.idea?.name}\nDescription: ${report.idea?.problem}\nAudience: ${report.idea?.targetUsers}\nIndustry: ${report.idea?.industry}\nBudget: ${report.idea?.budget}\nStage: ${report.idea?.stage}\nTeam Size: ${report.idea?.teamSize}`;
-       
-       const groqPrompt = `You are an expert business analyst. Analyze this business idea and return ONLY a JSON object.
-${baseContext}
-Return exactly this JSON structure:
-{
-  "scores": { "overall": 85, "market": 80, "revenue": 90, "competition": 75, "risk": 82, "investor": 88 },
-  "verdict": "FUND",
-  "summary": "Detailed executive summary of the business.",
-  "market": {
-    "tam": { "inrCr": 5000, "usdM": 600, "cagr": 18 },
-    "sam": { "inrCr": 500, "usdM": 60 },
-    "som": { "inrCr": 50, "usdM": 6 },
-    "analysis": "Detailed market analysis text...",
-    "icp": "Description of the ideal customer profile...",
-    "tailwinds": ["Trend 1", "Trend 2"]
-  },
-  "competitors": {
-    "competitors": [
-      { "name": "Competitor 1", "type": "Direct", "hq": "Delhi", "fundingStage": "Series A", "totalFunding": "$5M", "pricing": "$20/mo", "weakness": "Outdated UI" }
-    ]
-  },
-  "funding": [
-    { "option": "Seed Funding", "suitability": "High", "details": "Best for early product development", "amount": "Rs 1 Crore" }
-  ],
-  "pitchDeck": [
-    { "title": "Problem", "content": "Clear description of the problem", "dataPoints": ["10M+ users affected", "High cost"] }
-  ]
-}`;
+  const succeeded = TOTAL_SECTIONS - failed.length;
+  const ok = succeeded >= MIN_SECTIONS_FOR_SUCCESS && !failed.includes("summary");
 
-       const dsPrompt = `You are an expert business analyst. Analyze this business idea and return ONLY a JSON object.
-${baseContext}
-Return exactly this JSON structure:
-{
-  "financial": {
-    "startupCapital": { "totalSetupCost": "Rs 25 Lakhs" },
-    "workingCapital": { "monthlyBurnRate": "Rs 2 Lakhs" },
-    "breakEvenAnalysis": { "timelineMonths": 12 },
-    "revenueProjections": {
-      "conservative": { "year1": "Rs 10 Lakhs", "year2": "Rs 25 Lakhs", "year3": "Rs 80 Lakhs" },
-      "realistic": { "year1": "Rs 18 Lakhs", "year2": "Rs 45 Lakhs", "year3": "Rs 1.2 Crore" },
-      "optimistic": { "year1": "Rs 30 Lakhs", "year2": "Rs 80 Lakhs", "year3": "Rs 2.5 Crore" }
+  await db.$transaction(async (tx) => {
+    await tx.report.update({
+      where: { id: reportId },
+      data: {
+        status: ok ? "DONE" : "FAILED",
+        generationTimeMs: Date.now() - started,
+        errorMessage: ok ? null : "Our AI analysts couldn't finish this report. Your credits have been refunded — please try again.",
+      },
+    });
+    if (!ok) {
+      await tx.user.update({ where: { id: report.userId }, data: { credits: { increment: REPORT_CREDIT_COST } } });
+      await tx.usageLog.create({ data: { userId: report.userId, action: "credits.refund", metadata: { reportId, credits: REPORT_CREDIT_COST } } });
+    }
+  });
+  await db.usageLog.create({
+    data: { userId: report.userId, action: ok ? "report.done" : "report.failed", metadata: { reportId, failed, ms: Date.now() - started } },
+  });
+}
+
+/** Regenerate a single section of an existing report in place. */
+export async function regenerateSection(reportId: string, key: SectionKey) {
+  const report = await db.report.findUnique({ where: { id: reportId }, include: { idea: true } });
+  if (!report) return;
+  const digest = key === "summary" ? digestFrom(report) : undefined;
+  await runSection(reportId, report.idea, key, digest);
+  const wasFailed = report.failedSectionIds.includes(key);
+  const remainingFailures = report.failedSectionIds.filter((k) => k !== key);
+  await db.report.update({
+    where: { id: reportId },
+    data: {
+      failedSectionIds: remainingFailures,
+      completedSections: Math.min(TOTAL_SECTIONS, (report.completedSections ?? 0) + (wasFailed ? 1 : 0)),
+      ...(report.status === "FAILED" && remainingFailures.length <= TOTAL_SECTIONS - MIN_SECTIONS_FOR_SUCCESS && !remainingFailures.includes("summary")
+        ? { status: "DONE", errorMessage: null }
+        : {}),
     },
-    "unitEconomics": { "cac": "Rs 500", "ltv": "Rs 5000", "ltvCacRatio": "10:1" }
-  },
-  "risks": [ { "name": "Market Risk", "level": "Medium", "mitigation": "Action" } ],
-  "operations": {
-    "sops": [
-      { "category": "General", "title": "Daily Operations", "objective": "Ensure smooth functioning", "steps": [ { "stepNumber": 1, "action": "Task description", "responsible": "Role" } ] }
-    ]
-  },
-  "technology": {
-    "forTechBusiness": { "frontend": ["React", "Tailwind"], "backend": ["Node.js"], "infrastructure": ["AWS"] },
-    "forNonTechBusiness": { "websitePlatform": "Shopify", "tools": ["Mailchimp"] }
-  },
-  "infrastructure": {
-    "officeRequirements": { "type": "Hybrid/Remote", "locationStrategy": "Remote-first" },
-    "equipmentList": [ { "item": "Laptops", "estimatedCost": "Rs 2 Lakhs" } ]
-  }
-}`;
-
-       const geminiPrompt = `You are an expert business analyst. Analyze this business idea and return ONLY a JSON object.
-${baseContext}
-Return exactly this JSON structure:
-{
-  "legal": {
-    "recommendedStructure": "Private Limited Company",
-    "structures": [
-      { "type": "Private Limited", "isRecommended": true, "reasoning": "Best for raising funds", "pros": ["Limited liability", "Easy to raise funds"], "cons": ["High compliance"], "registrationCost": "Rs 15,000", "taxImplications": "25% Corporate Tax", "complianceBurden": "High" }
-    ]
-  },
-  "compliance": {
-    "registrations": [
-      { "name": "GST Registration", "priority": "High", "isMandatory": true, "authority": "CBIC", "estimatedCost": "Free", "processingTime": "3-7 Days", "portalLink": "https://gst.gov.in" }
-    ],
-    "taxStructure": {
-      "incomeTax": { "rate": "25%" },
-      "gst": { "applicableRate": "18%", "threshold": "Rs 20 Lakhs" }
-    }
-  },
-  "team": {
-    "orgStructure": { "foundingTeam": [ { "role": "CEO", "keyResponsibilities": "Vision, Sales, Fundraising" } ] },
-    "hiringRoadmap": [ { "timeline": "Month 1-3", "roles": ["CTO", "Marketing Lead"] } ]
-  },
-  "gtm": { "channels": ["SEO", "Ads"], "day1to30": ["Build MVP"], "day31to60": ["Launch"], "day61to90": ["Scale"] },
-  "launch": [ { "step": 1, "task": "Register Company", "category": "Legal", "estimatedDuration": "1 Week", "dependencies": [] } ]
-}`;
-       
-       const [groqData, dsData, geminiData] = await Promise.all([
-          executePrompt('groq', groqPrompt).catch(e => { console.error('Groq block failed', e); return {}; }),
-          executePrompt('openrouter', dsPrompt).catch(e => { console.error('OpenRouter block failed', e); return {}; }),
-          executePrompt('gemini', geminiPrompt).catch(e => { console.error('Gemini block failed', e); return {}; })
-       ]);
-       
-       result = { ...groqData, ...dsData, ...geminiData };
-
-    } else {
-      const prompt = `You are an expert business analyst. Analyze this business idea and return a comprehensive JSON object.
-    
-Business Details:
-Title: ${report.idea?.name}
-Description: ${report.idea?.problem}
-Audience: ${report.idea?.targetUsers}
-Industry: ${report.idea?.industry}
-Budget: ${report.idea?.budget}
-Stage: ${report.idea?.stage}
-Team Size: ${report.idea?.teamSize}
-
-Return ONLY this EXACT JSON structure, populated with your analysis:
-{
-  "scores": {
-    "overall": 85,
-    "market": 80,
-    "revenue": 90,
-    "competition": 75,
-    "risk": 82,
-    "investor": 88
-  },
-  "verdict": "Viable",
-  "summary": "Summary of the business.",
-  "market": {
-    "tam": "Rs 5000 Crore",
-    "sam": "Rs 500 Crore",
-    "som": "Rs 50 Crore",
-    "growth": "18%",
-    "customers": "Who buys this",
-    "opportunity": "Opportunity text"
-  },
-  "competitors": [
-    { "name": "Comp 1", "type": "Direct", "weakness": "High price", "price": "High" }
-  ],
-  "financial": {
-    "startupCost": "Rs 25 Lakhs",
-    "monthlyBurn": "Rs 2 Lakhs",
-    "breakEvenMonths": 12,
-    "year1Revenue": "Rs 18 Lakhs",
-    "year2Revenue": "Rs 45 Lakhs",
-    "year3Revenue": "Rs 1.2 Crore"
-  },
-  "legal": {
-    "recommended": "Private Limited",
-    "reason": "Why",
-    "registrations": [
-      { "name": "GST", "cost": "0", "days": "3-5", "priority": "High" }
-    ]
-  },
-  "team": {
-    "year1": [{ "role": "CEO", "salary": "1L", "when": "Now" }],
-    "year2": [{ "role": "CTO", "salary": "1.5L", "when": "Later" }]
-  },
-  "risks": [
-    { "name": "Market Risk", "level": "Medium", "mitigation": "Action" }
-  ],
-  "gtm": {
-    "channels": ["SEO", "Ads"],
-    "day1to30": ["Build MVP"],
-    "day31to60": ["Launch"],
-    "day61to90": ["Scale"]
-  },
-  "launch": [
-    { "task": "Register Company", "category": "Legal", "days": "5", "order": 1 }
-  ]
-}`
-
-      result = await generateWithOllama(prompt);
-    }
-
-    // Save success
-    await db.report.update({
-      where: { id: report.id },
-      data: {
-        status: 'DONE',
-        marketData: result.market,
-        competitorData: result.competitors,
-        riskData: result.risks,
-        financialData: result.financial,
-        teamData: result.team,
-        gtmData: result.gtm,
-        businessFormationData: result.legal,
-        complianceData: result.compliance,
-        technologyData: result.technology,
-        infrastructureData: result.infrastructure,
-        sopData: result.operations,
-        fundingData: result.funding,
-        pitchDeckData: result.pitchDeck,
-        launchChecklistData: result.launch,
-        overallScore: result.scores?.overall,
-        marketScore: result.scores?.market,
-        revenueScore: result.scores?.revenue,
-        moatScore: result.scores?.competition,
-        riskScore: result.scores?.risk,
-        investorScore: result.scores?.investor,
-        verdict: result.verdict || 'FUND'
-      }
-    })
-
-    return result
-  } catch (error: any) {
-    console.error('Orchestrator error:', error)
-    // Save failure
-    await db.report.update({
-      where: { id: report.id },
-      data: {
-        status: 'FAILED',
-        marketData: { error: error.message }
-      }
-    })
-    throw error
-  }
+  });
 }

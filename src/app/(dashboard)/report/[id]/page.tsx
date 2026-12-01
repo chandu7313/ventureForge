@@ -1,445 +1,233 @@
 "use client";
 
-import * as React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
-import { useReportSocket } from "@/hooks/useReportSocket";
-import { apiClient } from "@/lib/api-client";
-import { ProgressTracker } from "@/components/report/ProgressTracker";
-import { SectionSkeleton } from "@/components/report/SectionSkeleton";
-import { DownloadReportBtn } from "@/components/features/DownloadReportBtn";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { AlertTriangle, ArrowLeft, Check, Copy, Download, Link2, Link2Off, RotateCcw, Share2, Trash2 } from "lucide-react";
+import { apiClient } from "@/lib/api-client";
+import { useRefreshMe } from "@/hooks/useMe";
+import { Button, Card, Skeleton } from "@/components/app/ui";
+import { ReportView, TABS, type TabId } from "@/components/report/ReportView";
+import { GenerationProgress } from "@/components/report/GenerationProgress";
+import type { SectionKey } from "@/lib/report/schema";
 
-// Section Components
-import { ExecutiveSummarySection } from "@/components/report/sections/ExecutiveSummarySection";
-import { MarketAnalysisSection } from "@/components/report/sections/MarketAnalysisSection";
-import { CompetitorSection } from "@/components/report/sections/CompetitorSection";
-import { CustomerPersonasSection } from "@/components/report/sections/CustomerPersonasSection";
-import { FinancialSection } from "@/components/report/sections/FinancialSection";
-import { SwotPestleSection } from "@/components/report/sections/SwotPestleSection";
-import { RiskSection } from "@/components/report/sections/RiskSection";
-import { BusinessModelSection } from "@/components/report/sections/BusinessModelSection";
-import { ComplianceSection } from "@/components/report/sections/ComplianceSection";
-import { TeamSection } from "@/components/report/sections/TeamSection";
-import { InfrastructureSection } from "@/components/report/sections/InfrastructureSection";
-import { GtmSection } from "@/components/report/sections/GtmSection";
-import { FundingSection } from "@/components/report/sections/FundingSection";
-import { RoadmapSection } from "@/components/report/sections/RoadmapSection";
-import { BlueprintStudioSection } from "@/components/report/sections/BlueprintStudioSection";
-import { AICoFounderSection } from "@/components/report/sections/AICoFounderSection";
+type Status = { status: "PENDING" | "PROCESSING" | "DONE" | "FAILED"; completed: number; total: number; done: string[]; failed: string[]; error: string | null };
 
-// Tab definitions matching the reference workspace & comprehensive analysis requirements
-const reportTabs = [
-  { id: "overview", label: "Overview", icon: "dashboard" },
-  { id: "market", label: "Market Analysis", icon: "area_chart" },
-  { id: "competitors", label: "Competitors", icon: "groups" },
-  { id: "personas", label: "Customer Personas", icon: "person_search" },
-  { id: "financial", label: "Financials", icon: "payments" },
-  { id: "swot", label: "SWOT", icon: "splitscreen" },
-  { id: "gtm", label: "Go-To-Market", icon: "campaign" },
-  { id: "risks", label: "Risk Analysis", icon: "shield" },
-  { id: "executive", label: "Executive Summary", icon: "assignment" },
-  { id: "business_model", label: "Business Model", icon: "view_compact" },
-  { id: "compliance", label: "Compliance & Tax", icon: "gavel" },
-  { id: "team", label: "Team & HR", icon: "badge" },
-  { id: "infrastructure", label: "Infrastructure", icon: "precision_manufacturing" },
-  { id: "funding", label: "Funding & Pitch", icon: "savings" },
-  { id: "roadmap", label: "Launch Roadmap", icon: "rocket_launch" },
-  { id: "blueprint", label: "Blueprint Studio", icon: "account_tree" },
-  { id: "co_founder", label: "AI Co-Founder", icon: "smart_toy" },
-];
+function ShareMenu({ report, onChange }: { report: any; onChange: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [url, setUrl] = useState<string | null>(report.isPublic && report.shareToken ? `${window.location.origin}/share/${report.shareToken}` : null);
+  const [copied, setCopied] = useState(false);
 
-function ReportContent({ params }: { params: { id: string } }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const tabFromQuery = searchParams?.get("tab");
-
-  const [report, setReport] = React.useState<any>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [activeTab, setActiveTab] = React.useState(tabFromQuery || "market");
-  const [generatingSection, setGeneratingSection] = React.useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = React.useState("");
-
-  const { overallStatus, sections, completedCount, totalCount, message } = useReportSocket(params.id);
-
-  // Sync tab with URL search parameter if present
-  React.useEffect(() => {
-    if (tabFromQuery) {
-      setActiveTab(tabFromQuery);
-    }
-  }, [tabFromQuery]);
-
-  React.useEffect(() => {
-    async function loadReport() {
-      try {
-        const data = await apiClient(`/api/v1/reports/${params.id}`);
-        setReport(data);
-      } catch (err) {
-        console.error("Failed to fetch report:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadReport();
-  }, [params.id]);
-
-  const handleTabChange = (tabId: string) => {
-    setActiveTab(tabId);
-    router.replace(`/report/${params.id}?tab=${tabId}`, { scroll: false });
-  };
-
-  const handleSectionRegenerate = async (sectionKey: string) => {
-    setGeneratingSection(sectionKey);
-    toast.info(`Regenerating ${sectionKey}...`);
+  const enable = async () => {
+    setBusy(true);
     try {
-      await apiClient(`/api/v1/reports/${params.id}/retry/${sectionKey}`, {
-        method: "POST",
-      });
-      toast.success(`Section ${sectionKey} regeneration started`);
-    } catch (err) {
-      console.error(err);
-      toast.error(`Failed to regenerate ${sectionKey}`);
+      const res = await apiClient<{ shareUrl: string }>(`/api/v1/reports/${report.id}/share`, { method: "POST" });
+      setUrl(res.shareUrl);
+      onChange();
+    } catch (e: any) {
+      toast.error(e.message);
     } finally {
-      setGeneratingSection(null);
+      setBusy(false);
     }
   };
-
-  const handleFullRegenerate = async () => {
-    toast.info("Regenerating report...");
+  const disable = async () => {
+    setBusy(true);
     try {
-      await apiClient(`/api/v1/reports/${params.id}/retry/all`, { method: "POST" });
-      toast.success("Full report regeneration triggered");
-    } catch (err) {
-      toast.error("Failed to start full report regeneration");
+      await apiClient(`/api/v1/reports/${report.id}/share`, { method: "DELETE" });
+      setUrl(null);
+      onChange();
+      toast.success("Public link disabled");
+    } finally {
+      setBusy(false);
     }
   };
-
-  const handleShare = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
-      toast.success("Report link copied to clipboard!");
-    }
+  const copy = async () => {
+    if (!url) return;
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
-
-  const ideaName = report?.idea?.name || "Organic Tomato Sauce";
-  const industry = report?.idea?.industry || "Food & Beverage";
-  const ideaStage = report?.idea?.stage || "MVP";
-
-  // Data bindings with socket live sections fallback
-  const marketData = sections["market_analysis"]?.data || report?.marketData;
-  const competitorData = sections["competitors"]?.data || report?.competitorData;
-  const financialData = sections["financial"]?.data || report?.financialData;
-  const businessFormationData = sections["formation"]?.data || report?.businessFormationData;
-  const complianceData = sections["compliance"]?.data || report?.complianceData;
-  const teamData = sections["team_structure"]?.data || report?.teamData;
-  const infrastructureData = sections["infrastructure"]?.data || report?.infrastructureData;
-  const gtmData = sections["gtm"]?.data || report?.gtmData;
-  const fundingData = sections["funding"]?.data || report?.fundingData;
-  const launchData = sections["launch_checklist"]?.data || report?.launchChecklistData;
-
-  const activeTabMeta = reportTabs.find((t) => t.id === activeTab) || reportTabs[1];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-gray-900 font-body flex">
-      {/* ── Main Workspace Content Area (Offset by 64 Tailwind units for SideNav) ── */}
-      <main className="flex-1 md:ml-64 min-h-screen flex flex-col">
-        {/* ── Top Bar matching screenshot ──────────────────────── */}
-        <header className="sticky top-0 z-30 px-6 sm:px-8 py-3.5 bg-white border-b border-gray-150 flex items-center justify-between gap-4">
-          {/* Breadcrumbs */}
-          <div className="flex items-center gap-2 text-xs text-gray-500 font-headline min-w-0">
-            <span className="material-symbols-outlined text-sm text-gray-400">arrow_back</span>
-            <Link href="/dashboard" className="hover:text-gray-900 font-medium">
-              Reports
-            </Link>
-            <span className="text-gray-300">›</span>
-            <span className="truncate max-w-[140px] sm:max-w-none text-gray-600 font-medium">
-              {ideaName}
-            </span>
-            <span className="text-gray-300">›</span>
-            <span className="font-bold text-gray-900 truncate">
-              {activeTabMeta.label}
-            </span>
-          </div>
-
-          {/* Search bar, Notification Bell & User Avatar */}
-          <div className="flex items-center gap-3.5 flex-shrink-0">
-            <div className="relative hidden sm:block">
-              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">
-                search
-              </span>
-              <input
-                type="text"
-                placeholder="Search reports, ideas..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 pr-3 py-1.5 rounded-lg border border-gray-200 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-emerald-600 w-48 lg:w-64 bg-gray-50/70"
-              />
-            </div>
-
-            <button
-              title="Notifications"
-              className="relative p-1.5 text-gray-500 hover:text-gray-900 transition-colors"
-            >
-              <span className="material-symbols-outlined text-lg">notifications</span>
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500" />
-            </button>
-
-            <div className="w-8 h-8 rounded-full bg-slate-800 text-white font-bold text-xs flex items-center justify-center shadow-xs">
-              G
-            </div>
-          </div>
-        </header>
-
-        {/* ── Title Row with Tags & Action Buttons matching screenshot ── */}
-        <div className="px-6 sm:px-8 pt-6 pb-4 bg-white border-b border-gray-150">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 font-headline tracking-tight">
-                {ideaName}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2.5 mt-2">
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  {industry}
-                </span>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200">
-                  {ideaStage}
-                </span>
-                <span className="text-xs text-gray-400 flex items-center gap-1 font-medium">
-                  <span className="material-symbols-outlined text-xs">schedule</span>
-                  Last updated: 2 hours ago
-                </span>
-              </div>
-            </div>
-
-            {/* Top Action Buttons matching screenshot */}
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <button
-                onClick={handleShare}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 text-xs font-bold transition-all bg-white shadow-xs"
-              >
-                <span className="material-symbols-outlined text-sm">share</span>
-                <span>Share</span>
-              </button>
-
-              <DownloadReportBtn reportId={params.id} />
-
-              <button
-                onClick={handleFullRegenerate}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold transition-all shadow-sm"
-              >
-                <span className="material-symbols-outlined text-sm">refresh</span>
-                <span>Regenerate</span>
-              </button>
-            </div>
-          </div>
-
-          {/* ── Horizontal Navigation Tabs matching screenshot ── */}
-          <div className="flex items-center gap-1.5 mt-5 overflow-x-auto pb-1 scrollbar-none">
-            {reportTabs.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => handleTabChange(tab.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-headline font-semibold whitespace-nowrap transition-all rounded-lg ${
-                    isActive
-                      ? "text-emerald-800 border border-emerald-500/30 bg-emerald-50/60 font-bold shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900 border border-transparent hover:bg-slate-100/60"
-                  }`}
-                >
-                  <span className={`material-symbols-outlined text-base ${isActive ? "text-emerald-600" : "text-slate-400"}`}>
-                    {tab.icon}
-                  </span>
-                  <span>{tab.label}</span>
+    <div className="relative">
+      <Button variant="secondary" size="sm" onClick={() => setOpen((o) => !o)}>
+        <Share2 className="h-3.5 w-3.5" /> Share
+      </Button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
+          <Card className="absolute right-0 top-10 z-30 w-[320px] bg-[#0c1211] p-4 shadow-2xl">
+            <p className="text-sm font-semibold text-white">Share a read-only link</p>
+            <p className="mt-1 text-xs text-white/45">Anyone with the link can view this report. The AI Co-Founder chat stays private.</p>
+            {url ? (
+              <>
+                <div className="mt-3 flex items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.03] p-1.5 pl-3">
+                  <span className="truncate text-xs text-white/70">{url}</span>
+                  <button onClick={copy} className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-white text-black" aria-label="Copy link">
+                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                <button onClick={disable} disabled={busy} className="mt-3 flex items-center gap-1.5 text-xs text-rose-300 hover:underline">
+                  <Link2Off className="h-3.5 w-3.5" /> Disable public link
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ── Background Generation Tracker ────────────────────── */}
-        {overallStatus === "PROCESSING" && (
-          <div className="px-6 sm:px-8 pt-4">
-            <ProgressTracker
-              sections={sections}
-              completedCount={completedCount}
-              totalCount={totalCount}
-              overallStatus={overallStatus}
-              onRetry={handleSectionRegenerate}
-            />
-          </div>
-        )}
-
-        {/* ── Active Section Render Workspace ──────────────────── */}
-        <div className="flex-1 p-6 sm:px-8 py-6 max-w-7xl w-full mx-auto">
-          {activeTab === "overview" && (
-            <ExecutiveSummarySection
-              report={report}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("executive_summary")}
-              isRegenerating={generatingSection === "executive_summary"}
-            />
-          )}
-
-          {activeTab === "market" && (
-            <MarketAnalysisSection
-              data={marketData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("market_analysis")}
-              isRegenerating={generatingSection === "market_analysis"}
-            />
-          )}
-
-          {activeTab === "competitors" && (
-            <CompetitorSection
-              data={competitorData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("competitors")}
-              isRegenerating={generatingSection === "competitors"}
-            />
-          )}
-
-          {activeTab === "personas" && (
-            <CustomerPersonasSection
-              data={marketData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("personas")}
-              isRegenerating={generatingSection === "personas"}
-            />
-          )}
-
-          {activeTab === "financial" && (
-            <FinancialSection
-              data={financialData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("financial")}
-              isRegenerating={generatingSection === "financial"}
-            />
-          )}
-
-          {activeTab === "swot" && (
-            <SwotPestleSection
-              data={report}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("swot")}
-              isRegenerating={generatingSection === "swot"}
-            />
-          )}
-
-          {activeTab === "gtm" && (
-            <GtmSection
-              data={gtmData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("gtm")}
-              isRegenerating={generatingSection === "gtm"}
-            />
-          )}
-
-          {activeTab === "risks" && (
-            <RiskSection
-              data={report?.riskData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("risks")}
-              isRegenerating={generatingSection === "risks"}
-            />
-          )}
-
-          {activeTab === "executive" && (
-            <ExecutiveSummarySection
-              report={report}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("executive_summary")}
-              isRegenerating={generatingSection === "executive_summary"}
-            />
-          )}
-
-          {activeTab === "business_model" && (
-            <BusinessModelSection
-              data={report}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("business_model")}
-              isRegenerating={generatingSection === "business_model"}
-            />
-          )}
-
-          {activeTab === "compliance" && (
-            <ComplianceSection
-              data={complianceData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("compliance")}
-              isRegenerating={generatingSection === "compliance"}
-            />
-          )}
-
-          {activeTab === "team" && (
-            <TeamSection
-              data={teamData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("team_structure")}
-              isRegenerating={generatingSection === "team_structure"}
-            />
-          )}
-
-          {activeTab === "infrastructure" && (
-            <InfrastructureSection
-              data={infrastructureData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("infrastructure")}
-              isRegenerating={generatingSection === "infrastructure"}
-            />
-          )}
-
-          {activeTab === "funding" && (
-            <FundingSection
-              data={fundingData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("funding")}
-              isRegenerating={generatingSection === "funding"}
-            />
-          )}
-
-          {activeTab === "roadmap" && (
-            <RoadmapSection
-              data={launchData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("launch_checklist")}
-              isRegenerating={generatingSection === "launch_checklist"}
-            />
-          )}
-
-          {activeTab === "blueprint" && (
-            <BlueprintStudioSection
-              data={report?.diagramData}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("diagrams")}
-              isRegenerating={generatingSection === "diagrams"}
-            />
-          )}
-
-          {activeTab === "co_founder" && (
-            <AICoFounderSection
-              report={report}
-              idea={report?.idea}
-              onRegenerate={() => handleSectionRegenerate("ai_cofounder")}
-              isRegenerating={generatingSection === "ai_cofounder"}
-            />
-          )}
-        </div>
-      </main>
+              </>
+            ) : (
+              <Button size="sm" className="mt-3 w-full" onClick={enable} loading={busy}>
+                <Link2 className="h-3.5 w-3.5" /> Create public link
+              </Button>
+            )}
+          </Card>
+        </>
+      )}
     </div>
   );
 }
 
 export default function ReportPage({ params }: { params: { id: string } }) {
-  return (
-    <React.Suspense
-      fallback={
-        <div className="min-h-screen bg-[#07130F] flex items-center justify-center text-emerald-400">
-          Loading analysis report...
+  const router = useRouter();
+  const search = useSearchParams();
+  const qc = useQueryClient();
+  const refreshMe = useRefreshMe();
+  const tabParam = search.get("tab") as TabId | null;
+  const [tab, setTab] = useState<TabId>(tabParam && TABS.some((t) => t.id === tabParam) ? tabParam : "summary");
+  const [regenerating, setRegenerating] = useState<SectionKey | null>(null);
+
+  const status = useQuery<Status>({
+    queryKey: ["report-status", params.id],
+    queryFn: () => apiClient(`/api/v1/reports/${params.id}/status`),
+    refetchInterval: (q) => (q.state.data && (q.state.data.status === "DONE" || q.state.data.status === "FAILED") ? false : 2500),
+  });
+  const s = status.data;
+  const settled = s?.status === "DONE" || s?.status === "FAILED";
+
+  const report = useQuery<any>({
+    queryKey: ["report", params.id],
+    queryFn: () => apiClient(`/api/v1/reports/${params.id}`),
+  });
+
+  // refresh the full report once generation settles
+  useEffect(() => {
+    if (settled) {
+      qc.invalidateQueries({ queryKey: ["report", params.id] });
+      qc.invalidateQueries({ queryKey: ["reports"] });
+      refreshMe();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled, s?.completed]);
+
+  const changeTab = (t: TabId) => {
+    setTab(t);
+    router.replace(`/report/${params.id}?tab=${t}`, { scroll: false });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const regenerate = async (key: SectionKey) => {
+    setRegenerating(key);
+    const t = toast.loading("Regenerating section…");
+    try {
+      await apiClient(`/api/v1/reports/${params.id}/retry/${key}`, { method: "POST" });
+      await qc.invalidateQueries({ queryKey: ["report", params.id] });
+      await qc.invalidateQueries({ queryKey: ["report-status", params.id] });
+      toast.success("Section updated", { id: t });
+    } catch (e: any) {
+      toast.error(e.message, { id: t });
+    } finally {
+      setRegenerating(null);
+    }
+  };
+
+  const retryAll = async () => {
+    try {
+      await apiClient(`/api/v1/reports/${params.id}/retry/all`, { method: "POST" });
+      toast.success("Restarted — 100 credits used");
+      refreshMe();
+      qc.invalidateQueries({ queryKey: ["report-status", params.id] });
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const remove = async () => {
+    if (!confirm("Delete this report permanently?")) return;
+    await apiClient(`/api/v1/reports/${params.id}`, { method: "DELETE" });
+    toast.success("Report deleted");
+    qc.invalidateQueries({ queryKey: ["reports"] });
+    router.push("/dashboard");
+  };
+
+  if (report.isError) {
+    return (
+      <Card className="p-12 text-center">
+        <p className="font-lp-display text-xl font-bold text-white">Report not found</p>
+        <p className="mt-2 text-sm text-white/50">It may have been deleted, or it belongs to another account.</p>
+        <Button href="/dashboard" className="mt-6">
+          <ArrowLeft className="h-4 w-4" /> Back to dashboard
+        </Button>
+      </Card>
+    );
+  }
+
+  if (!report.data || !s) {
+    return (
+      <div className="space-y-5">
+        <Skeleton className="h-[140px] rounded-[20px]" />
+        <div className="grid gap-6 xl:grid-cols-[220px_1fr]">
+          <Skeleton className="hidden h-[500px] rounded-[20px] xl:block" />
+          <Skeleton className="h-[500px] rounded-[20px]" />
         </div>
-      }
-    >
-      <ReportContent params={params} />
-    </React.Suspense>
+      </div>
+    );
+  }
+
+  const r = report.data;
+  const inProgress = s.status === "PENDING" || s.status === "PROCESSING";
+
+  return (
+    <div className="space-y-5">
+      <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-xs text-white/45 hover:text-white">
+        <ArrowLeft className="h-3.5 w-3.5" /> All reports
+      </Link>
+
+      {inProgress ? (
+        <GenerationProgress ideaName={r.idea?.name} done={s.done} failed={s.failed} startedAt={r.createdAt} />
+      ) : (
+        <ReportView
+          report={r}
+          mode="owner"
+          tab={tab}
+          onTab={changeTab}
+          onRegenerate={regenerate}
+          regenerating={regenerating}
+          banner={
+            s.status === "FAILED" ? (
+              <Card className="flex flex-col gap-4 border-rose-500/25 bg-rose-500/[0.06] p-5 sm:flex-row sm:items-center">
+                <AlertTriangle className="h-5 w-5 shrink-0 text-rose-300" />
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-white">This report didn&apos;t finish</p>
+                  <p className="text-xs text-white/55">{s.error || "Some sections failed to generate."} You can regenerate individual sections for free, or re-run the whole report.</p>
+                </div>
+                <Button size="sm" onClick={retryAll}>
+                  <RotateCcw className="h-3.5 w-3.5" /> Re-run report · 100 credits
+                </Button>
+              </Card>
+            ) : null
+          }
+          actions={
+            <>
+              {s.status === "DONE" && <ShareMenu report={r} onChange={() => qc.invalidateQueries({ queryKey: ["report", params.id] })} />}
+              <Button variant="secondary" size="sm" href={`/print/${params.id}`}>
+                <Download className="h-3.5 w-3.5" /> Export PDF
+              </Button>
+              <Button variant="ghost" size="sm" onClick={remove} aria-label="Delete report">
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </>
+          }
+        />
+      )}
+    </div>
   );
 }

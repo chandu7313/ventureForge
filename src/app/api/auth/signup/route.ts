@@ -1,34 +1,27 @@
-import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
-import { signToken } from '@/lib/auth'
-import bcrypt from 'bcrypt'
+import { NextResponse } from "next/server";
+import bcrypt from "bcrypt";
+import { db } from "@/lib/db";
+import { signToken, withSession } from "@/lib/auth";
+import { HttpError, clientIp, publicUser, rateLimit, readJson, route, v } from "@/lib/server/http";
 
-export async function POST(request: Request) {
-  try {
-    const { email, password, name } = await request.json()
-    if (!email || !password || !name) {
-      return NextResponse.json({ message: 'Missing fields' }, { status: 400 })
-    }
-
-    const existingUser = await db.user.findUnique({ where: { email } })
-    if (existingUser) {
-      return NextResponse.json({ message: 'Email already in use' }, { status: 400 })
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10)
-    const user = await db.user.create({
-      data: {
-        email,
-        name,
-        password: hashedPassword,
-        plan: 'FREE', // Default plan based on schema
-      },
-    })
-
-    const token = await signToken(user.id)
-    return NextResponse.json({ token, user: { id: user.id, email: user.email, name: user.name } })
-  } catch (error) {
-    console.error('Signup error:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
+export const POST = route(async (req) => {
+  rateLimit(`signup:${clientIp(req)}`, 5, 60 * 60_000);
+  const body = await readJson(req);
+  const name = v.str(body.name, "Name", { min: 2, max: 80 })!;
+  const email = v.email(body.email);
+  const password = v.str(body.password, "Password", { min: 8, max: 200 })!;
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    throw new HttpError(400, "Password must contain at least one letter and one number");
   }
-}
+
+  const existing = await db.user.findUnique({ where: { email } });
+  if (existing) throw new HttpError(409, "An account with this email already exists. Try signing in.");
+
+  const user = await db.user.create({
+    data: { email, name, password: await bcrypt.hash(password, 12), plan: "FREE" },
+  });
+  await db.usageLog.create({ data: { userId: user.id, action: "user.signup", metadata: { method: "password" } } });
+
+  const token = await signToken(user.id);
+  return withSession(NextResponse.json({ user: publicUser(user) }, { status: 201 }), token);
+});

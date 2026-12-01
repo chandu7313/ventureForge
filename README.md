@@ -4,9 +4,7 @@ VentureForge AI is an AI-powered startup intelligence and business operating sys
 
 It transforms any raw business idea into a fully validated, legally structured, operationally ready, and investor-grade business blueprint — **in minutes**.
 
-![VentureForge AI Hero](apps/web/public/hero-preview.png)
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fchandu7313%2FVentureForge&env=DATABASE_URL,APP_URL,ANTHROPIC_API_KEY,GEMINI_API_KEY,GROQ_API_KEY,TAVILY_API_KEY,RAZORPAY_KEY_ID,RAZORPAY_KEY_SECRET,RAZORPAY_WEBHOOK_SECRET,REDIS_HOST,REDIS_PORT&envDescription=Provide%20the%20required%20environment%20variables%20to%20deploy%20StartupIQ)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fchandu7313%2FVentureForge&env=DATABASE_URL,JWT_SECRET,NEXT_PUBLIC_APP_URL,OPENROUTER_API_KEY,GROQ_API_KEY,GEMINI_API_KEY,NEXT_PUBLIC_GOOGLE_CLIENT_ID,RAZORPAY_KEY_ID,RAZORPAY_KEY_SECRET,RAZORPAY_WEBHOOK_SECRET&envDescription=See%20.env.example)
 
 ## What Makes VentureForge AI Different?
 
@@ -47,99 +45,67 @@ Where most tools stop at simple idea validation, VentureForge AI goes all the wa
 
 ## Tech Stack
 
-| Component          | Technology                         | Description                        |
-| ------------------ | ---------------------------------- | ---------------------------------- |
-| **Frontend**       | Next.js 14, React 18, Tailwind CSS | High-performance, responsive UI    |
-| **Backend**        | NestJS                             | Robust, modular API architecture   |
-| **Database**       | PostgreSQL, Prisma ORM             | Relational data modeling           |
-| **Caching/Queues** | Redis, BullMQ                      | Asynchronous AI job processing     |
-| **AI Models**      | Gemini 2.5 Pro/Flash, Groq (DeepSeek/Qwen) | Task-based multi-LLM routing       |
-| **Infra**          | Docker, Vercel                     | Containerized, scalable deployment |
-| **Monitoring**     | Prometheus, Grafana                | System observability               |
+| Layer | Technology |
+| --- | --- |
+| App | Next.js 14 (App Router), React 18, TypeScript |
+| UI | Tailwind CSS, Framer Motion, Recharts, Lucide icons |
+| Data | PostgreSQL + Prisma ORM |
+| Auth | Email/password (bcrypt) + Google OAuth, JWT in an httpOnly cookie, edge middleware |
+| AI | Multi-provider router — OpenRouter, Groq, Gemini (optional local Ollama) with automatic fallback |
+| Payments | Razorpay orders, signature verification and webhooks |
+| Hosting | Vercel (serverless functions with background work via `waitUntil`) |
 
 ## Architecture
 
-VentureForge AI uses a highly parallelized, event-driven multi-agent architecture:
+```
+Browser ──► Next.js middleware (JWT check) ──► App pages (dashboard, wizard, report workspace)
+   │
+   └──► Route handlers /api/v1/*  ── validation · rate limits · ownership checks
+            │
+            ├── POST /reports  → atomically charge 100 credits → create idea + report
+            │        └── background: AI orchestrator
+            │              ├── 13 specialist sections in parallel (concurrency 4)
+            │              │     market · competitors · personas · financials · SWOT/PESTLE
+            │              │     business model · GTM · risks · legal · team · ops · funding · roadmap
+            │              ├── each: prompt → JSON → normalizer → saved to its own column (live progress)
+            │              └── executive summary written last from a digest of the others
+            │              (fewer than 9 sections succeed → report FAILED + credits refunded)
+            ├── GET  /reports/:id/status   → polled by the live progress screen
+            ├── POST /reports/:id/retry/:section · /chat · /share
+            ├── GET  /reports/compare      → AI investment-committee comparison (cached)
+            └── /payments/*                → Razorpay checkout + webhook (idempotent crediting)
+```
 
-1. **User Input**: User submits idea via Next.js frontend.
-2. **API & Queue**: NestJS API validates input and queues a job in BullMQ.
-3. **Stage 1 (Parallel Orchestration)**: The `AiOrchestrator` spins up 7 specialist agents in parallel:
-   - Market Agent
-   - Competitor Agent
-   - Product Agent
-   - Business Formation Agent
-   - Compliance Agent
-   - Financial Agent
-   - Operations Agent
-4. **Stage 2 (Synthesis)**: The VC Agent synthesizes the outputs of Stage 1 into final scores and pitch materials.
-5. **Streaming**: Progress is streamed back to the frontend in real-time via WebSockets.
-6. **Storage**: Complete Business DNA is stored as structured JSON in PostgreSQL.
-
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for detailed diagrams and workflow documentation.
+Key files: `src/lib/report/schema.ts` (section types, prompts, normalizers), `src/lib/ai/orchestrator.ts`,
+`src/lib/ai/providers.ts`, `src/lib/server/http.ts` (errors, validation, rate limiting), `src/middleware.ts`.
 
 ## Quick Start (Development)
 
-### Prerequisites
-- Node.js >= 20
-- pnpm >= 8
-- Docker and Docker Compose
-- Gemini API Key
+```bash
+pnpm install
+cp .env.example .env        # fill in DATABASE_URL, JWT_SECRET and at least one AI key
+npx prisma db push          # create / sync tables
+pnpm dev                    # http://localhost:3000
+```
 
-### Setup
+## Deploying to production
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/chandu7313/VentureForge.git
-   cd VentureForge
-   ```
+1. Create a PostgreSQL database (Supabase, Neon or RDS) and set `DATABASE_URL`.
+2. Generate a strong `JWT_SECRET` (32+ chars) — the app refuses to start in production without one.
+3. Add at least one AI provider key. Set `NEXT_PUBLIC_APP_URL` to your domain.
+4. Optional: Google OAuth client ID (add your domain to *Authorized JavaScript origins*) and Razorpay **live** keys + webhook
+   (`https://your-domain.com/api/v1/payments/webhook`, events `payment.captured`, `order.paid`).
+5. Deploy on Vercel and run `npx prisma db push` against the production database.
 
-2. **Install dependencies**
-   ```bash
-   pnpm install
-   ```
+## Pricing
 
-3. **Environment Variables**
-   Copy `.env.example` to `.env` in the root directory and fill in your keys:
-   ```env
-   DATABASE_URL="postgresql://postgres:postgres@localhost:5432/ventureforge?schema=public"
-   REDIS_URL="redis://localhost:6379"
-   NEXT_PUBLIC_API_URL="http://localhost:3001/api/v1"
-   
-   # AI Keys
-   GEMINI_API_KEY="your-gemini-key"
-   GROQ_API_KEY="your-groq-key"
-   TAVILY_API_KEY="your-tavily-key"
-   ```
+Pay-as-you-go credits — every new account gets **1,000 free credits** (10 reports). One full report costs 100 credits.
 
-4. **Start local infrastructure (Postgres & Redis)**
-   ```bash
-   docker-compose up -d redis db
-   ```
-
-5. **Database Setup**
-   ```bash
-   pnpm db:push
-   pnpm --filter @ventureforge/db db:seed
-   ```
-
-6. **Start the development servers**
-   ```bash
-   pnpm dev
-   ```
-
-The applications will be available at:
-- Web App: `http://localhost:3000`
-- API Swagger Docs: `http://localhost:3001/api/docs`
-- BullMQ Board: `http://localhost:3001/admin/queues`
-
-## Pricing Model
-
-VentureForge AI operates on a subscription model tailored for the Indian market:
-
-- **Free**: ₹0 (1 report/month, basic validation only)
-- **Starter**: ₹499/month (5 reports/month, full Business DNA, PDF export)
-- **Pro**: ₹1,999/month (Unlimited reports, AI Co-Founder, Market Monitoring)
-- **Enterprise**: ₹9,999/month (White-labeling, API access, Bulk generation)
+| Pack | Price | Credits |
+| --- | --- | --- |
+| Starter | ₹499 | 500 |
+| Pro | ₹1,499 | 2,000 |
+| Agency | ₹2,999 | 5,000 |
 
 ## Contributing
 

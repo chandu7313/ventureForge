@@ -1,17 +1,6 @@
-import { NextResponse } from 'next/server'
-import { getUser } from '@/lib/auth'
+import { NextResponse } from "next/server";
+import { publicUser, requireUser, route } from "@/lib/server/http";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
-  try {
-    const user = await getUser(request)
-    if (!user) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
-    }
-    return NextResponse.json(user)
-  } catch (error) {
-    console.error('Error in /auth/me:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
-}
+export const GET = route(async (req) => NextResponse.json(publicUser(await requireUser(req))));

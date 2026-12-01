@@ -1,29 +1,22 @@
-import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
-import { signToken } from '@/lib/auth'
-import bcrypt from 'bcrypt'
+import { NextResponse } from "next/server";
+import bcrypt from "bcrypt";
+import { db } from "@/lib/db";
+import { signToken, withSession } from "@/lib/auth";
+import { clientIp, publicUser, rateLimit, readJson, route, unauthorized, v } from "@/lib/server/http";
 
-export async function POST(request: Request) {
-  try {
-    const { email, password } = await request.json()
-    if (!email || !password) {
-      return NextResponse.json({ message: 'Missing email or password' }, { status: 400 })
-    }
+export const POST = route(async (req) => {
+  rateLimit(`login:${clientIp(req)}`, 10, 60_000);
+  const body = await readJson(req);
+  const email = v.email(body.email);
+  const password = v.str(body.password, "Password", { max: 200 })!;
+  rateLimit(`login:${email}`, 8, 15 * 60_000);
 
-    const user = await db.user.findUnique({ where: { email } })
-    if (!user || !user.password) {
-      return NextResponse.json({ message: 'Invalid credentials' }, { status: 401 })
-    }
+  const user = await db.user.findUnique({ where: { email } });
+  // Constant-ish time: always run a bcrypt compare
+  const hash = user?.password || "$2b$10$np7MEpo68sG6KKc61clrXOsEGn.HkVK2FwIsIkucxxdlhM4Z.iE0W";
+  const valid = await bcrypt.compare(password, hash);
+  if (!user || !user.password || !valid) throw unauthorized("Incorrect email or password");
 
-    const valid = await bcrypt.compare(password, user.password)
-    if (!valid) {
-      return NextResponse.json({ message: 'Invalid credentials' }, { status: 401 })
-    }
-
-    const token = await signToken(user.id)
-    return NextResponse.json({ token, user: { id: user.id, email: user.email, name: user.name } })
-  } catch (error) {
-    console.error('Login error:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
-}
+  const token = await signToken(user.id);
+  return withSession(NextResponse.json({ user: publicUser(user) }), token);
+});

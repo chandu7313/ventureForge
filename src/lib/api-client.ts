@@ -1,66 +1,43 @@
 /**
- * API Client for interacting with the NestJS backend.
- * Automatically injects the JWT token from cookies.
+ * Same-origin JSON API client. The session lives in an httpOnly cookie that the
+ * browser attaches automatically, so no token handling happens in JS.
  */
 
-function getCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-  const value = `; ${document.cookie}`;
-  const parts = value.split(`; ${name}=`);
-  if (parts.length === 2) return parts.pop()?.split(";")?.shift() || null;
-  return null;
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public data?: any) {
+    super(message);
+  }
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
-
-interface FetchOptions extends RequestInit {
-  data?: any;
+interface FetchOptions extends Omit<RequestInit, "body"> {
+  data?: unknown;
 }
 
 export async function apiClient<T = any>(endpoint: string, options: FetchOptions = {}): Promise<T> {
-  const token = getCookie("token");
-  
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>),
-  };
+  const { data, headers, ...rest } = options;
+  const res = await fetch(endpoint, {
+    credentials: "same-origin",
+    ...rest,
+    headers: { ...(data !== undefined ? { "Content-Type": "application/json" } : {}), ...(headers as Record<string, string>) },
+    body: data !== undefined ? JSON.stringify(data) : undefined,
+  });
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-
-  const url = `${API_BASE_URL}${endpoint}`;
-  
-  const config: RequestInit = {
-    ...options,
-    headers,
-  };
-
-  if (options.data) {
-    config.body = JSON.stringify(options.data);
-  }
-
-  const response = await fetch(url, config);
-  
-  if (!response.ok) {
-    let errorMsg = `API Error: ${response.status} ${response.statusText}`;
-    let errorData = null;
+  let payload: any = null;
+  const text = await res.text();
+  if (text) {
     try {
-      errorData = await response.json();
-      errorMsg = errorData.message || errorMsg;
-    } catch (e) {
-      // Not JSON
+      payload = JSON.parse(text);
+    } catch {
+      payload = { message: text };
     }
-    const error: any = new Error(errorMsg);
-    error.status = response.status;
-    error.data = errorData;
-    throw error;
   }
 
-  // Handle 204 No Content
-  if (response.status === 204) {
-    return {} as T;
+  if (!res.ok) {
+    if (res.status === 401 && typeof window !== "undefined" && !endpoint.startsWith("/api/auth/")) {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = `/sign-in?next=${next}`;
+    }
+    throw new ApiError(res.status, payload?.message || `Request failed (${res.status})`, payload);
   }
-
-  return response.json();
+  return payload as T;
 }

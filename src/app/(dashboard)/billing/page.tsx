@@ -1,241 +1,185 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { apiClient } from "@/lib/api-client";
-import { Check, Zap, Briefcase, Building } from "lucide-react";
+import React, { useState } from "react";
+import Script from "next/script";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { clsx } from "clsx";
+import { Check, CreditCard, Receipt, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { apiClient } from "@/lib/api-client";
+import { useMe } from "@/hooks/useMe";
+import { CREDIT_PACKS, REPORT_COST, type PackId } from "@/lib/pricing";
+import { Badge, Button, Card, CardHeader, EASE, EmptyState, PageHeader } from "@/components/app/ui";
+
+declare global {
+  interface Window {
+    Razorpay?: any;
+  }
+}
+
+type Invoice = { id: string; razorpayOrderId: string; razorpayPaymentId: string | null; amount: number; pack: string | null; credits: number | null; status: string; createdAt: string };
 
 export default function BillingPage() {
-  const [profile, setProfile] = useState<any>(null);
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<PackId | null>(null);
+  const [scriptReady, setScriptReady] = useState(false);
+  const invoices = useQuery<{ items: Invoice[] }>({ queryKey: ["invoices"], queryFn: () => apiClient("/api/v1/payments/invoices") });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    try {
-      const [profileRes, invoiceRes] = await Promise.all([
-        apiClient('/api/v1/users/me'),
-        apiClient('/api/v1/payments/invoices')
-      ]);
-      setProfile(profileRes);
-      setInvoices(invoiceRes || []);
-    } catch (err) {
-      console.error("Failed to load billing data", err);
-    } finally {
-      setLoading(false);
+  const buy = async (pack: PackId) => {
+    if (!window.Razorpay) {
+      toast.error("Payment window is still loading — try again in a second.");
+      return;
     }
-  };
-
-  const loadRazorpay = () => {
-    return new Promise((resolve) => {
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
-  const handleBuyCredits = async (packageId: string) => {
-    setActionLoading(true);
+    setBusy(pack);
     try {
-      const isLoaded = await loadRazorpay();
-      if (!isLoaded) {
-        toast.error("Razorpay SDK failed to load. Are you online?");
-        return;
-      }
-
-      const order = await apiClient('/api/v1/payments/buy-credits', { method: 'POST', data: { packageId } });
-
-      if (!(window as any).Razorpay) {
-        toast.error("Razorpay SDK not found.");
-        return;
-      }
-
-      const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID, 
-        order_id: order.id,
-        name: "VentureForge",
-        description: `Purchase ${packageId} Credit Pack`,
-        handler: async function (response: any) {
+      const order = await apiClient<any>("/api/v1/payments/buy-credits", { method: "POST", data: { packType: pack } });
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: "VentureForge AI",
+        description: `${order.name} Pack · ${order.credits.toLocaleString("en-IN")} credits`,
+        prefill: order.prefill,
+        theme: { color: "#2EE59D" },
+        handler: async (resp: any) => {
+          const t = toast.loading("Confirming your payment…");
           try {
-            await apiClient('/api/v1/payments/verify-payment', {
-              method: 'POST',
-              data: {
-                orderId: response.razorpay_order_id,
-                paymentId: response.razorpay_payment_id,
-                signature: response.razorpay_signature,
-                packageId,
-              }
-            });
-            toast.success("Payment successful! Credits added to your account.");
-            fetchData();
-          } catch (err) {
-            toast.error("Payment verification failed.");
+            const res = await apiClient<any>("/api/v1/payments/verify-payment", { method: "POST", data: resp });
+            toast.success(`${res.creditsAdded.toLocaleString("en-IN")} credits added 🎉`, { id: t });
+            qc.invalidateQueries({ queryKey: ["me"] });
+            qc.invalidateQueries({ queryKey: ["invoices"] });
+          } catch (e: any) {
+            toast.error(e.message, { id: t });
           }
         },
-        theme: { color: "#4f46e5" }
-      };
-      
-      const rzp = new (window as any).Razorpay(options);
-      rzp.on('payment.failed', function (response: any){
-        toast.error(response.error.description);
+        modal: { ondismiss: () => setBusy(null) },
       });
+      rzp.on("payment.failed", (r: any) => toast.error(r?.error?.description || "Payment failed"));
       rzp.open();
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to initiate purchase");
+    } catch (e: any) {
+      toast.error(e.message);
     } finally {
-      setActionLoading(false);
+      setBusy(null);
     }
   };
 
-  if (loading) return <div className="p-8 flex justify-center"><div className="animate-pulse flex items-center space-x-2 text-indigo-600"><Zap className="animate-spin" /><span>Loading billing data...</span></div></div>;
+  const credits = me?.credits ?? 0;
 
   return (
-    <div className="md:ml-64 max-w-5xl mx-auto p-8 space-y-8">
-      <h1 className="text-3xl font-bold">Billing & Credits</h1>
+    <div className="space-y-8">
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" onReady={() => setScriptReady(true)} />
+      <PageHeader eyebrow="Billing" title="Credits & billing" subtitle={`Pay once, use whenever. Each full report costs ${REPORT_COST} credits — credits never expire.`} />
 
-      {/* Current Balance Overview */}
-      <div className="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-8 shadow-lg text-white">
-        <h2 className="text-xl font-semibold mb-2 opacity-90">Current Balance</h2>
-        <div className="flex items-center gap-4">
-          <Zap size={48} className="text-yellow-300 drop-shadow-md" />
+      <Card glow className="overflow-hidden p-6 sm:p-8">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="lp-aurora -left-10 -top-20 h-[260px] w-[260px] bg-[#2EE59D]/25" />
+          <div className="lp-aurora -right-10 top-0 h-[240px] w-[320px] bg-violet-600/25 [animation-delay:-6s]" />
+        </div>
+        <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div>
-            <p className="text-5xl font-black drop-shadow-sm">{profile?.credits?.toLocaleString() || 0}</p>
-            <p className="text-sm opacity-80 mt-1 font-medium">Available Credits</p>
+            <p className="flex items-center gap-1.5 font-lp-mono text-[11px] uppercase tracking-[0.18em] text-white/50">
+              <Zap className="h-3.5 w-3.5 text-[#2EE59D]" /> Available balance
+            </p>
+            <p className="mt-2 font-lp-display text-6xl font-extrabold tracking-[-0.04em] text-white">{credits.toLocaleString("en-IN")}</p>
+            <p className="mt-1 text-sm text-white/55">credits · enough for {Math.floor(credits / REPORT_COST)} full report{Math.floor(credits / REPORT_COST) === 1 ? "" : "s"}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div className="rounded-[16px] border border-white/10 bg-black/20 px-5 py-3">
+              <p className="font-lp-display text-2xl font-bold text-white">{me?.stats.reports ?? "—"}</p>
+              <p className="text-[11px] text-white/45">Reports created</p>
+            </div>
+            <div className="rounded-[16px] border border-white/10 bg-black/20 px-5 py-3">
+              <p className="font-lp-display text-2xl font-bold text-white">{me?.stats.completedReports ?? "—"}</p>
+              <p className="text-[11px] text-white/45">Completed</p>
+            </div>
           </div>
         </div>
-        <p className="mt-4 text-sm opacity-80">1 Report Generation = 100 Credits.</p>
-      </div>
+      </Card>
 
-      {/* Pricing Table */}
       <div>
-        <h2 className="text-2xl font-bold mb-6">Top Up Credits</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* STARTER */}
-          <div className="border rounded-2xl p-6 bg-card flex flex-col hover:shadow-md transition-shadow">
-            <div className="flex items-center gap-2 mb-4 text-indigo-500">
-              <Zap size={24} />
-              <h3 className="text-xl font-bold">Starter Pack</h3>
-            </div>
-            <p className="text-3xl font-black my-2">₹499</p>
-            <p className="text-sm font-semibold text-indigo-600 mb-6 bg-indigo-50 inline-block px-3 py-1 rounded-full w-fit">500 Credits</p>
-            
-            <ul className="space-y-3 mb-8 flex-1 text-sm text-muted-foreground">
-              <li className="flex gap-2 items-start"><Check size={16} className="text-green-500 mt-0.5 shrink-0" /> Good for 5 complete startup reports</li>
-              <li className="flex gap-2 items-start"><Check size={16} className="text-green-500 mt-0.5 shrink-0" /> Never expires</li>
-              <li className="flex gap-2 items-start"><Check size={16} className="text-green-500 mt-0.5 shrink-0" /> Full PDF exports included</li>
-            </ul>
-            
-            <button 
-              onClick={() => handleBuyCredits('STARTER')} 
-              disabled={actionLoading}
-              className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium transition-colors disabled:opacity-50"
-            >
-              Buy Starter Pack
-            </button>
-          </div>
-
-          {/* PRO */}
-          <div className="border-2 border-indigo-500 rounded-2xl p-6 bg-card flex flex-col relative shadow-lg transform md:-translate-y-2">
-            <div className="absolute top-0 right-1/2 translate-x-1/2 -translate-y-1/2 bg-indigo-500 text-white px-4 py-1 rounded-full text-xs font-bold tracking-wider shadow-sm">
-              MOST POPULAR
-            </div>
-            <div className="flex items-center gap-2 mb-4 text-indigo-600">
-              <Briefcase size={24} />
-              <h3 className="text-xl font-bold">Pro Pack</h3>
-            </div>
-            <p className="text-3xl font-black my-2">₹1,499</p>
-            <p className="text-sm font-semibold text-indigo-600 mb-6 bg-indigo-50 inline-block px-3 py-1 rounded-full w-fit">2,000 Credits</p>
-            
-            <ul className="space-y-3 mb-8 flex-1 text-sm text-muted-foreground">
-              <li className="flex gap-2 items-start"><Check size={16} className="text-indigo-500 mt-0.5 shrink-0" /> Good for 20 complete startup reports</li>
-              <li className="flex gap-2 items-start"><Check size={16} className="text-indigo-500 mt-0.5 shrink-0" /> 25% discount per credit</li>
-              <li className="flex gap-2 items-start"><Check size={16} className="text-indigo-500 mt-0.5 shrink-0" /> Priority processing queue</li>
-            </ul>
-            
-            <button 
-              onClick={() => handleBuyCredits('PRO')} 
-              disabled={actionLoading}
-              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-md transition-all disabled:opacity-50"
-            >
-              Buy Pro Pack
-            </button>
-          </div>
-
-          {/* AGENCY */}
-          <div className="border rounded-2xl p-6 bg-card flex flex-col hover:shadow-md transition-shadow">
-            <div className="flex items-center gap-2 mb-4 text-purple-600">
-              <Building size={24} />
-              <h3 className="text-xl font-bold">Agency Pack</h3>
-            </div>
-            <p className="text-3xl font-black my-2">₹2,999</p>
-            <p className="text-sm font-semibold text-purple-600 mb-6 bg-purple-50 inline-block px-3 py-1 rounded-full w-fit">5,000 Credits</p>
-            
-            <ul className="space-y-3 mb-8 flex-1 text-sm text-muted-foreground">
-              <li className="flex gap-2 items-start"><Check size={16} className="text-green-500 mt-0.5 shrink-0" /> Good for 50 complete startup reports</li>
-              <li className="flex gap-2 items-start"><Check size={16} className="text-green-500 mt-0.5 shrink-0" /> Best value (40% discount)</li>
-              <li className="flex gap-2 items-start"><Check size={16} className="text-green-500 mt-0.5 shrink-0" /> Access to upcoming features</li>
-            </ul>
-            
-            <button 
-              onClick={() => handleBuyCredits('AGENCY')} 
-              disabled={actionLoading}
-              className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium transition-colors disabled:opacity-50"
-            >
-              Buy Agency Pack
-            </button>
-          </div>
-
+        <h2 className="mb-4 font-lp-display text-lg font-bold text-white">Top up credits</h2>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {(Object.keys(CREDIT_PACKS) as PackId[]).map((id, i) => {
+            const p = CREDIT_PACKS[id];
+            const popular = id === "PRO";
+            const per = Math.round(p.amountPaise / 100 / p.reports);
+            return (
+              <motion.div key={id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08, ease: EASE, duration: 0.5 }}>
+                <div className={clsx("h-full rounded-[22px]", popular && "lp-conic-border")}>
+                  <Card className={clsx("flex h-full flex-col p-6", popular && "border-transparent bg-gradient-to-b from-[#2EE59D]/[0.08] to-white/[0.02]")}>
+                    <div className="flex items-center justify-between">
+                      <p className="font-lp-display text-lg font-bold text-white">{p.name}</p>
+                      {popular && <Badge tone="green">Most popular</Badge>}
+                    </div>
+                    <p className="mt-4 font-lp-display text-4xl font-extrabold tracking-tight text-white">₹{(p.amountPaise / 100).toLocaleString("en-IN")}</p>
+                    <p className="mt-1 text-xs text-white/45">
+                      {p.credits.toLocaleString("en-IN")} credits · ₹{per}/report
+                    </p>
+                    <ul className="mt-6 flex-1 space-y-2.5">
+                      {p.perks.map((perk) => (
+                        <li key={perk} className="flex items-start gap-2.5 text-sm text-white/70">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2EE59D]" /> {perk}
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      className="mt-6 w-full"
+                      variant={popular ? "primary" : "secondary"}
+                      loading={busy === id}
+                      disabled={!scriptReady && !busy}
+                      onClick={() => buy(id)}
+                    >
+                      {busy !== id && <CreditCard className="h-4 w-4" />} Buy {p.name}
+                    </Button>
+                  </Card>
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
+        <p className="mt-4 flex items-center gap-1.5 text-xs text-white/40">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#2EE59D]" /> Secure payments by Razorpay — UPI, cards, netbanking & wallets.
+        </p>
       </div>
 
-      {/* Invoice History */}
-      <div>
-        <h2 className="text-xl font-bold mb-4">Payment History</h2>
-        <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 dark:bg-slate-800/50 text-muted-foreground">
-              <tr>
-                <th className="px-6 py-4 font-semibold">Date</th>
-                <th className="px-6 py-4 font-semibold">Amount</th>
-                <th className="px-6 py-4 font-semibold">Status</th>
-                <th className="px-6 py-4 font-semibold">Receipt</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {invoices.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-muted-foreground">No payment history found.</td>
+      <Card className="p-6">
+        <CardHeader icon={Receipt} title="Payment history" subtitle="Your recent credit purchases" />
+        {invoices.data?.items.length ? (
+          <div className="-mx-2 mt-5 overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead>
+                <tr className="font-lp-mono text-[10px] uppercase tracking-wider text-white/40">
+                  <th className="px-2 pb-3 font-normal">Date</th>
+                  <th className="px-2 pb-3 font-normal">Pack</th>
+                  <th className="px-2 pb-3 font-normal">Credits</th>
+                  <th className="px-2 pb-3 font-normal">Amount</th>
+                  <th className="px-2 pb-3 font-normal">Status</th>
+                  <th className="px-2 pb-3 font-normal">Payment ID</th>
                 </tr>
-              ) : (
-                invoices.map((inv) => (
-                  <tr key={inv.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
-                    <td className="px-6 py-4">{new Date(inv.date).toLocaleDateString()}</td>
-                    <td className="px-6 py-4 font-medium">₹{inv.amount}</td>
-                    <td className="px-6 py-4">
-                      <span className="bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-md text-xs font-bold tracking-wide uppercase">{inv.status}</span>
+              </thead>
+              <tbody className="divide-y divide-white/[0.05]">
+                {invoices.data.items.map((inv) => (
+                  <tr key={inv.id}>
+                    <td className="px-2 py-3 text-white/70">{new Date(inv.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</td>
+                    <td className="px-2 py-3 font-medium text-white">{inv.pack ? CREDIT_PACKS[inv.pack as PackId]?.name ?? inv.pack : "—"}</td>
+                    <td className="px-2 py-3 text-white/70">{inv.credits?.toLocaleString("en-IN") ?? "—"}</td>
+                    <td className="px-2 py-3 text-white/70">₹{(inv.amount / 100).toLocaleString("en-IN")}</td>
+                    <td className="px-2 py-3">
+                      <Badge tone={inv.status === "captured" ? "green" : inv.status === "failed" ? "red" : "gray"}>{inv.status === "captured" ? "Paid" : inv.status}</Badge>
                     </td>
-                    <td className="px-6 py-4">
-                      {inv.downloadUrl && inv.downloadUrl !== '#' ? (
-                        <a href={inv.downloadUrl} target="_blank" rel="noreferrer" className="text-indigo-600 hover:text-indigo-700 font-medium hover:underline">Download</a>
-                      ) : (
-                        <span className="text-muted-foreground">-</span>
-                      )}
-                    </td>
+                    <td className="px-2 py-3 font-lp-mono text-xs text-white/40">{inv.razorpayPaymentId || "—"}</td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState icon={Sparkles} title="No purchases yet" body="New accounts start with 1,000 free credits. Your payment receipts will appear here." />
+        )}
+      </Card>
     </div>
   );
 }

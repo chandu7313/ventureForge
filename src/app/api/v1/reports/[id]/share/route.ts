@@ -1,45 +1,33 @@
-import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
-import { getUser } from '@/lib/auth'
+import { NextResponse } from "next/server";
+import { randomBytes } from "crypto";
+import { db } from "@/lib/db";
+import { env } from "@/lib/server/env";
+import { HttpError, notFound, requireUser, route } from "@/lib/server/http";
 
-export async function POST(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const user = await getUser(request)
-    if (!user) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
-    }
+type Ctx = { params: { id: string } };
 
-    const { id } = params
-    
-    // In a full implementation, you would generate a unique token and save it.
-    // We will just use the report ID as the token for now, or you could add a shareToken field to Report.
-    
-    return NextResponse.json({ 
-      shareUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/public/${id}`
-    })
-  } catch (error) {
-    console.error('Error sharing report:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
+function shareUrl(req: Request, token: string) {
+  const origin = env.isProd ? env.appUrl : new URL(req.url).origin;
+  return `${origin}/share/${token}`;
 }
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const user = await getUser(request)
-    if (!user) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
-    }
+export const POST = route<Ctx>(async (req, { params }) => {
+  const user = await requireUser(req);
+  const report = await db.report.findFirst({ where: { id: params.id, userId: user.id, deletedAt: null } });
+  if (!report) throw notFound("Report not found");
+  if (report.status !== "DONE") throw new HttpError(409, "You can share a report once it has finished generating");
 
-    // In a full implementation, you would remove the shareToken.
-    return NextResponse.json({ success: true })
-  } catch (error) {
-    console.error('Error unsharing report:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  }
-}
+  const token = report.shareToken || randomBytes(18).toString("base64url");
+  await db.report.update({ where: { id: report.id }, data: { shareToken: token, isPublic: true, sharedAt: new Date() } });
+  return NextResponse.json({ shareUrl: shareUrl(req, token), isPublic: true });
+});
+
+export const DELETE = route<Ctx>(async (req, { params }) => {
+  const user = await requireUser(req);
+  const res = await db.report.updateMany({
+    where: { id: params.id, userId: user.id },
+    data: { isPublic: false, shareToken: null, sharedAt: null },
+  });
+  if (res.count === 0) throw notFound("Report not found");
+  return NextResponse.json({ isPublic: false });
+});

@@ -1,374 +1,229 @@
 "use client";
 
-import * as React from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { useReports, type ReportListItem } from "@/hooks/useReports";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { Bar, BarChart, Cell, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ArrowUpRight, FileText, Gauge, Lightbulb, Loader2, Plus, Rocket, Sparkles, Trash2, Trophy, Zap } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
-import { ReportTrendChart } from "@/components/features/ReportTrendChart";
-import { IndustryDistChart } from "@/components/features/IndustryDistChart";
+import { useMe } from "@/hooks/useMe";
+import { Badge, Button, Card, CardHeader, EASE, EmptyState, PageHeader, ScoreRing, Skeleton, Stat, fmt, scoreColor, verdictTone } from "@/components/app/ui";
 
-const mockReports = [
-  {
-    initials: "NX",
-    name: "Nexus Quantum",
-    sector: "DeepTech",
-    evaluated: "2h ago",
-    score: 92.5,
-    scoreColor: "text-secondary",
-  },
-  {
-    initials: "AL",
-    name: "Altruist Health",
-    sector: "MedTech",
-    evaluated: "1d ago",
-    score: 81.0,
-    scoreColor: "text-on-surface",
-  },
-  {
-    initials: "SY",
-    name: "SynthOS",
-    sector: "Enterprise AI",
-    evaluated: "2d ago",
-    score: 76.4,
-    scoreColor: "text-on-surface",
-  },
-  {
-    initials: "VE",
-    name: "Veda Logistics",
-    sector: "Supply Chain",
-    evaluated: "4d ago",
-    score: 64.2,
-    scoreColor: "text-on-surface-variant",
-  },
-];
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
 
-const sectorVectors = [
-  {
-    name: "Generative Infrastructure",
-    width: "85%",
-    color: "bg-secondary",
-    confidence: "High confidence",
-    count: 42,
-    trending: "trending_up",
-    trendColor: "text-secondary",
-  },
-  {
-    name: "Climate Tech (Hardware)",
-    width: "68%",
-    color: "bg-secondary",
-    confidence: "Medium confidence",
-    count: 18,
-    trending: "trending_up",
-    trendColor: "text-secondary",
-  },
-  {
-    name: "Consumer Fintech",
-    width: "45%",
-    color: "bg-tertiary-fixed-dim",
-    confidence: "Neutral vector",
-    count: 56,
-    trending: "trending_flat",
-    trendColor: "text-outline-variant",
-  },
-];
+function ReportCard({ r, onDelete, i }: { r: ReportListItem; onDelete: (id: string) => void; i: number }) {
+  const busy = r.status === "PENDING" || r.status === "PROCESSING";
+  const pct = Math.round(((r.completedSections ?? 0) / (r.totalSections || 14)) * 100);
+  return (
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04, duration: 0.5, ease: EASE }}>
+      <Card className="group h-full overflow-hidden transition-all hover:border-white/15 hover:bg-white/[0.04]">
+        <Link href={`/report/${r.id}`} className="block p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-lp-display text-[17px] font-bold tracking-tight text-white group-hover:text-[#2EE59D]">{r.idea.name}</p>
+              <p className="mt-0.5 text-xs text-white/40">
+                {fmt.industry(r.idea.industry)} · {fmt.ago(r.createdAt)}
+              </p>
+            </div>
+            {r.status === "DONE" && r.overallScore != null ? (
+              <ScoreRing value={r.overallScore} size={52} stroke={5} />
+            ) : busy ? (
+              <span className="grid h-[52px] w-[52px] place-items-center rounded-[999px] bg-[#2EE59D]/10">
+                <Loader2 className="h-5 w-5 animate-spin text-[#2EE59D]" />
+              </span>
+            ) : (
+              <Badge tone="red">Failed</Badge>
+            )}
+          </div>
+          <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-white/50">{r.idea.problem}</p>
+
+          <div className="mt-4 flex items-center justify-between">
+            {busy ? (
+              <div className="w-full">
+                <div className="flex justify-between text-[11px] text-white/45">
+                  <span>Analysing… {r.completedSections ?? 0}/{r.totalSections ?? 14} sections</span>
+                  <span>{pct}%</span>
+                </div>
+                <div className="mt-1.5 h-1 overflow-hidden rounded-[999px] bg-white/10">
+                  <motion.div className="h-full bg-[#2EE59D]" animate={{ width: `${Math.max(6, pct)}%` }} transition={{ duration: 0.6 }} />
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-1.5">
+                  {r.verdict && <Badge tone={verdictTone(r.verdict)}>{r.verdict}</Badge>}
+                  <Badge>{fmt.stage(r.idea.stage)}</Badge>
+                </div>
+                <ArrowUpRight className="h-4 w-4 text-white/30 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#2EE59D]" />
+              </>
+            )}
+          </div>
+        </Link>
+        {!busy && (
+          <button
+            onClick={() => onDelete(r.id)}
+            className="absolute bottom-4 right-11 grid h-7 w-7 place-items-center rounded-[8px] text-white/0 transition-colors hover:bg-rose-500/10 group-hover:text-white/40 hover:!text-rose-300"
+            aria-label={`Delete ${r.idea.name}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </Card>
+    </motion.div>
+  );
+}
 
 export default function DashboardPage() {
-  const router = useRouter();
-  const [reports, setReports] = React.useState<any[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [isDemoLoading, setIsDemoLoading] = React.useState(false);
+  const { data: me } = useMe();
+  const { data, isLoading } = useReports();
+  const qc = useQueryClient();
+  const reports = data?.items ?? [];
+  const done = reports.filter((r) => r.status === "DONE" && r.overallScore != null);
 
-  const handleDemoGenerate = async () => {
-    setIsDemoLoading(true);
+  const stats = useMemo(() => {
+    const avg = done.length ? Math.round(done.reduce((s, r) => s + (r.overallScore || 0), 0) / done.length) : 0;
+    const best = [...done].sort((a, b) => (b.overallScore || 0) - (a.overallScore || 0))[0];
+    const dims = ["marketScore", "revenueScore", "moatScore", "riskScore", "investorScore"] as const;
+    const labels = { marketScore: "Market", revenueScore: "Revenue", moatScore: "Moat", riskScore: "Risk", investorScore: "Investor" };
+    const radar = dims.map((d) => ({
+      dim: labels[d],
+      value: done.length ? Math.round(done.reduce((s, r) => s + (r[d] || 0), 0) / done.length) : 0,
+    }));
+    const bars = done.slice(0, 8).reverse().map((r) => ({ name: r.idea.name.slice(0, 12), score: r.overallScore || 0 }));
+    return { avg, best, radar, bars, fund: done.filter((r) => r.verdict === "FUND").length };
+  }, [done]);
+
+  const remove = async (id: string) => {
+    if (!confirm("Delete this report? This can't be undone.")) return;
     try {
-      const ideaResponse = await apiClient("/api/v1/ideas", {
-        method: "POST",
-        data: {
-          name: "KrishiPay",
-          description: "Indian farmers lack access to instant, low-interest micro-credit during the sowing season and often rely on predatory local lenders. We are building a unified UPI-based lending platform that uses alternative data to dynamically underwrite and disburse micro-loans instantly to farmers' bank accounts without requiring traditional collateral.",
-          targetAudience: "Small and marginal farmers in tier-3 cities and rural India",
-          industry: "AgriTech",
-          geography: "India",
-          stage: "Idea",
-          teamSize: 3,
-          budget: "< ₹5L",
-          primarySkill: "Software Engineering & Rural Banking",
-        },
-      });
-
-      const reportResponse = await apiClient("/api/v1/reports/generate", {
-        method: "POST",
-        data: {
-          ideaId: ideaResponse.id,
-          ideaDescription: "Indian farmers lack access to instant...",
-          industry: "AgriTech",
-          geography: "India",
-          stage: "Idea",
-          teamSize: 3,
-          budget: "< ₹5L",
-          language: "en",
-        },
-      });
-
-      router.push(`/report/${reportResponse.reportId}`);
-    } catch (err: any) {
-      console.error("Demo generation failed", err);
-      setIsDemoLoading(false);
+      await apiClient(`/api/v1/reports/${id}`, { method: "DELETE" });
+      toast.success("Report deleted");
+      qc.invalidateQueries({ queryKey: ["reports"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+    } catch (e: any) {
+      toast.error(e.message);
     }
   };
 
-  React.useEffect(() => {
-    async function load() {
-      try {
-        const data = await apiClient("/api/v1/reports");
-        setReports(data.data || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
-  }, []);
+  const firstName = me?.name?.split(" ")[0];
 
   return (
-    <div className="bg-surface font-body text-on-surface antialiased min-h-screen flex selection:bg-primary-fixed selection:text-on-primary-fixed">
-      {/* Main Workspace */}
-      <main className="flex-1 md:ml-64 p-10 pl-16 flex flex-col gap-12 max-w-7xl">
-        {/* Header */}
-        <header className="flex justify-between items-end">
-          <div className="flex flex-col gap-2">
-            <span className="font-body text-sm font-medium text-on-surface-variant uppercase tracking-widest">
-              Intelligence Overview
-            </span>
-            <h1 className="font-headline text-5xl font-extrabold tracking-tight text-on-surface">
-              Good morning
-            </h1>
-          </div>
-          <Link
-            href="/validate/new"
-            className="bg-primary-container text-on-primary px-6 py-3 rounded-xl font-headline font-semibold text-sm flex items-center gap-2 hover:bg-primary transition-colors institutional-transition shadow-sm"
-          >
-            <span className="material-symbols-outlined text-base">
-              docs_add_on
-            </span>
-            Initiate Draft
-          </Link>
-        </header>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Workspace"
+        title={
+          <>
+            {greeting()}
+            {firstName ? <span className="text-white/50">, {firstName}</span> : null}
+          </>
+        }
+        subtitle="Validate ideas, compare opportunities and turn the best one into an investor-ready plan."
+        actions={
+          <Button href="/validate/new" size="lg">
+            <Plus className="h-4 w-4" /> New report
+          </Button>
+        }
+      />
 
-        {/* Metrics Row */}
-        <section className="grid grid-cols-4 gap-6">
-          <div className="bg-surface-container-lowest p-8 rounded-xl ambient-shadow hover:bg-surface-container-low institutional-transition flex flex-col gap-4">
-            <span className="font-body text-sm text-on-surface-variant font-medium tracking-wide">
-              Total Entities Validated
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="font-label text-4xl text-on-surface font-bold">
-                {reports.length}
-              </span>
-              <span className="font-body text-xs text-secondary font-semibold">
-                +12 this month
-              </span>
-            </div>
-          </div>
-          <div className="bg-surface-container-lowest p-8 rounded-xl ambient-shadow hover:bg-surface-container-low institutional-transition flex flex-col gap-4 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-16 h-16 bg-tertiary-fixed opacity-50 rounded-bl-full blur-xl" />
-            <span className="font-body text-sm text-on-surface-variant font-medium tracking-wide">
-              Mean Confidence Score
-            </span>
-            <div className="flex items-baseline gap-2 z-10">
-              <span className="font-label text-4xl text-on-surface font-bold">
-                78.4
-              </span>
-              <span className="font-label text-base text-on-surface-variant">
-                /100
-              </span>
-            </div>
-          </div>
-          <div className="bg-surface-container-lowest p-8 rounded-xl ambient-shadow hover:bg-surface-container-low institutional-transition flex flex-col gap-4">
-            <span className="font-body text-sm text-on-surface-variant font-medium tracking-wide">
-              Highest Indexed Tier
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="font-label text-4xl text-secondary font-bold">
-                A+
-              </span>
-              <span className="font-body text-xs text-on-surface-variant font-medium">
-                Top 5% bracket
-              </span>
-            </div>
-          </div>
-          <div className="bg-surface-container-lowest p-8 rounded-xl ambient-shadow hover:bg-surface-container-low institutional-transition flex flex-col gap-4">
-            <span className="font-body text-sm text-on-surface-variant font-medium tracking-wide">
-              Active Synergies
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="font-label text-4xl text-on-surface font-bold">
-                24
-              </span>
-              <span className="font-body text-xs text-on-surface-variant font-medium">
-                Pending review
-              </span>
-            </div>
-          </div>
-        </section>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Reports" value={isLoading ? "—" : data?.meta.total ?? 0} hint={`${done.length} completed`} icon={FileText} />
+        <Stat label="Avg. viability" value={done.length ? stats.avg : "—"} hint="Across completed reports" icon={Gauge} accent="#A78BFA" />
+        <Stat label="FUND verdicts" value={done.length ? stats.fund : "—"} hint="Ideas worth pursuing" icon={Trophy} accent="#FBBF24" />
+        <Stat label="Credits" value={me ? me.credits.toLocaleString("en-IN") : "—"} hint={`${Math.floor((me?.credits ?? 0) / 100)} reports available`} icon={Zap} accent="#5EEAD4" />
+      </div>
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-12 gap-12">
-          {/* Left Column */}
-          <div className="col-span-8 flex flex-col gap-12">
-            {/* Recent Intelligence */}
-            <section className="flex flex-col gap-6">
-              <div className="flex justify-between items-baseline border-b border-outline-variant/15 pb-4">
-                <h2 className="font-headline text-2xl font-bold tracking-tight text-on-surface">
-                  Recent Intelligence
-                </h2>
-                <a
-                  className="font-body text-sm text-secondary font-medium hover:underline decoration-secondary underline-offset-4"
-                  href="#"
-                >
-                  View Full Archive
-                </a>
-              </div>
-              <div className="mb-2">
-                <button
-                  onClick={handleDemoGenerate}
-                  disabled={isDemoLoading}
-                  className="bg-primary/10 text-primary hover:bg-primary/20 px-4 py-2 rounded font-medium text-sm transition-colors flex items-center gap-2"
-                >
-                  <span className="material-symbols-outlined text-sm">rocket_launch</span>
-                  {isDemoLoading ? "Generating KrishiPay Demo..." : "Generate Demo: KrishiPay"}
-                </button>
-              </div>
-              <div className="flex flex-col gap-2">
-                {loading ? (
-                  <p className="text-on-surface-variant p-4">Loading intelligence...</p>
-                ) : reports.length === 0 ? (
-                  <p className="text-on-surface-variant p-4">No reports generated yet. Initiate a new validation.</p>
-                ) : (
-                reports.map((report: any) => (
-                  <Link
-                    key={report.id}
-                    href={`/report/${report.id}`}
-                    className="group flex items-center justify-between p-4 rounded-lg hover:bg-surface-container-lowest institutional-transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-6">
-                      <div className="w-12 h-12 rounded bg-surface-container-high flex items-center justify-center text-on-surface-variant font-headline font-bold uppercase">
-                        {report.idea?.name ? report.idea.name.substring(0, 2) : "IQ"}
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="font-headline font-bold text-lg text-on-surface group-hover:text-primary-container institutional-transition">
-                          {report.idea?.name || "Startup Idea"}
-                        </span>
-                        <span className="font-body text-xs text-on-surface-variant">
-                          Sector: {report.idea?.industry || "N/A"} • Evaluated{" "}
-                          {new Date(report.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-8">
-                      <div className="flex flex-col items-end">
-                        <span
-                          className={`font-label text-xl font-bold ${report.status === "COMPLETED" ? "text-secondary" : "text-on-surface-variant"}`}
-                        >
-                          {report.status === "COMPLETED" ? (report.data?.vcScore?.score || "N/A") : report.status}
-                        </span>
-                        <span className="font-body text-[10px] uppercase tracking-widest text-on-surface-variant">
-                          Viability
-                        </span>
-                      </div>
-                      <span className="material-symbols-outlined text-outline-variant group-hover:text-on-surface institutional-transition">
-                        arrow_forward
-                      </span>
-                    </div>
-                  </Link>
-                )))}
-              </div>
-            </section>
-
-            {/* Quick Validate Widget */}
-            <section className="bg-surface-container-low p-8 rounded-xl flex flex-col gap-6 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-br from-surface-container-lowest/40 to-transparent pointer-events-none" />
-              <h3 className="font-headline text-xl font-bold tracking-tight text-on-surface z-10">
-                Rapid Assessment
-              </h3>
-              <p className="font-body text-sm text-on-surface-variant z-10 max-w-md">
-                Input a pitch deck URL or company domain for an instant
-                preliminary thesis.
-              </p>
-              <div className="flex items-end gap-4 z-10">
-                <div className="flex-1 flex flex-col gap-2">
-                  <label className="font-label text-xs uppercase tracking-widest text-on-surface-variant">
-                    Target Asset
-                  </label>
-                  <input
-                    className="w-full bg-transparent border-0 border-b border-outline-variant/30 px-0 py-2 focus:ring-0 focus:border-primary transition-colors text-on-surface font-body placeholder-on-surface-variant/40"
-                    placeholder="e.g., synthos.ai"
-                    type="text"
+      {done.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <Card className="p-6">
+            <CardHeader icon={Sparkles} title="Viability by idea" subtitle="Overall score of your latest completed reports" />
+            <div className="mt-6 h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats.bars} margin={{ left: -20, right: 8 }}>
+                  <XAxis dataKey="name" tick={{ fill: "rgba(255,255,255,0.45)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 100]} tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                    contentStyle={{ background: "#0c1211", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, color: "#fff" }}
                   />
-                </div>
-                <Link
-                  href="/validate/new"
-                  className="bg-primary text-on-primary px-6 py-2 h-10 rounded text-sm font-medium hover:bg-primary-container transition-colors shadow-sm flex items-center gap-2"
-                >
-                  Execute
-                  <span
-                    className="material-symbols-outlined text-sm"
-                    style={{ fontVariationSettings: "'FILL' 1" }}
-                  >
-                    bolt
-                  </span>
-                </Link>
-              </div>
-            </section>
-          </div>
-
-          {/* Right Column: Analytics */}
-          <aside className="col-span-4 flex flex-col gap-8">
-            <div className="bg-surface-container p-6 rounded-xl flex flex-col gap-6">
-              <h3 className="font-headline text-lg font-bold tracking-tight text-on-surface border-b border-outline-variant/15 pb-3">
-                Validation Velocity (30d)
-              </h3>
-              {!loading && reports.length > 0 ? (
-                <ReportTrendChart reports={reports} />
-              ) : (
-                <div className="h-[180px] flex items-center justify-center text-on-surface-variant text-sm">Not enough data</div>
-              )}
+                  <Bar dataKey="score" radius={[8, 8, 2, 2]} maxBarSize={44}>
+                    {stats.bars.map((b, i) => (
+                      <Cell key={i} fill={scoreColor(b.score)} fillOpacity={0.85} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-
-            <div className="bg-surface-container p-6 rounded-xl flex flex-col gap-6">
-              <h3 className="font-headline text-lg font-bold tracking-tight text-on-surface border-b border-outline-variant/15 pb-3">
-                Industry Distribution
-              </h3>
-              {!loading && reports.length > 0 ? (
-                <IndustryDistChart reports={reports} />
-              ) : (
-                <div className="h-[250px] flex items-center justify-center text-on-surface-variant text-sm">Not enough data</div>
-              )}
+          </Card>
+          <Card className="p-6">
+            <CardHeader icon={Gauge} title="Your portfolio profile" subtitle="Average dimension scores" />
+            <div className="mt-2 h-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={stats.radar} outerRadius="72%">
+                  <PolarGrid stroke="rgba(255,255,255,0.08)" />
+                  <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                  <PolarAngleAxis dataKey="dim" tick={{ fill: "rgba(255,255,255,0.55)", fontSize: 11 }} />
+                  <Radar dataKey="value" stroke="#2EE59D" fill="#2EE59D" fillOpacity={0.25} strokeWidth={2} />
+                </RadarChart>
+              </ResponsiveContainer>
             </div>
-
-            {/* Analyst Note */}
-            <div className="bg-surface-container-highest p-6 rounded-xl flex flex-col gap-4 border-l-4 border-primary-container">
-              <div className="flex items-center gap-2">
-                <span
-                  className="material-symbols-outlined text-primary-container"
-                  style={{ fontVariationSettings: "'FILL' 1" }}
-                >
-                  lightbulb
-                </span>
-                <h4 className="font-headline text-sm font-bold text-on-surface">
-                  Analyst Note
-                </h4>
-              </div>
-              <p className="font-body text-sm text-on-surface-variant leading-relaxed">
-                Validation models for Q3 have been updated to reflect increased
-                weight on &ldquo;Path to Profitability&rdquo; metrics over raw
-                user acquisition in the Consumer space.
-              </p>
-            </div>
-          </aside>
+          </Card>
         </div>
-      </main>
+      )}
+
+      <section>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-lp-display text-lg font-bold text-white">Your reports</h2>
+          {stats.best && (
+            <Link href={`/report/${stats.best.id}`} className="hidden items-center gap-1.5 text-xs text-white/50 hover:text-white sm:flex">
+              <Trophy className="h-3.5 w-3.5 text-amber-300" /> Top idea: <span className="font-semibold text-white">{stats.best.idea.name}</span>
+            </Link>
+          )}
+        </div>
+
+        {isLoading ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-[180px] rounded-[20px]" />
+            ))}
+          </div>
+        ) : reports.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={Lightbulb}
+              title="Validate your first idea"
+              body="Describe your startup idea in a few sentences. Our AI analysts will build a 14-section investor-grade report in about a minute."
+              action={
+                <Button href="/validate/new" size="lg">
+                  <Rocket className="h-4 w-4" /> Start a report
+                </Button>
+              }
+            />
+          </Card>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <Link href="/validate/new" className="group">
+              <Card className="grid h-full min-h-[180px] place-items-center border-dashed border-white/15 bg-transparent transition-colors hover:border-[#2EE59D]/50 hover:bg-[#2EE59D]/[0.03]">
+                <div className="text-center">
+                  <span className="mx-auto grid h-11 w-11 place-items-center rounded-[14px] bg-[#2EE59D]/10 text-[#2EE59D] transition-transform group-hover:scale-110">
+                    <Plus className="h-5 w-5" />
+                  </span>
+                  <p className="mt-3 text-sm font-semibold text-white">New report</p>
+                  <p className="text-xs text-white/40">100 credits</p>
+                </div>
+              </Card>
+            </Link>
+            {reports.map((r, i) => (
+              <ReportCard key={r.id} r={r} i={i} onDelete={remove} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
