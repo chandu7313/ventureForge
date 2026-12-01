@@ -9,41 +9,41 @@ async function main() {
   const defaultPassword = await bcrypt.hash('password123', 10);
 
   // ── Users ──────────────────────────────────────────
-  const [alice, bob, charlie] = await Promise.all([
-    prisma.user.upsert({
-      where: { email: 'alice@ventureforge.dev' },
-      update: {},
-      create: {
-        email: 'alice@ventureforge.dev',
-        password: defaultPassword,
-        name: 'Alice Sharma',
-        plan: SubscriptionPlan.PRO,
-        reportsThisMonth: 4,
-      },
-    }),
-    prisma.user.upsert({
-      where: { email: 'bob@ventureforge.dev' },
-      update: {},
-      create: {
-        email: 'bob@ventureforge.dev',
-        password: defaultPassword,
-        name: 'Bob Patel',
-        plan: SubscriptionPlan.FREE,
-        reportsThisMonth: 1,
-      },
-    }),
-    prisma.user.upsert({
-      where: { email: 'charlie@ventureforge.dev' },
-      update: {},
-      create: {
-        email: 'charlie@ventureforge.dev',
-        password: defaultPassword,
-        name: 'Charlie Nair',
-        plan: SubscriptionPlan.ENTERPRISE,
-        reportsThisMonth: 12,
-      },
-    }),
-  ]);
+  const alice = await prisma.user.upsert({
+    where: { email: 'alice@ventureforge.dev' },
+    update: {},
+    create: {
+      email: 'alice@ventureforge.dev',
+      password: defaultPassword,
+      name: 'Alice Sharma',
+      plan: SubscriptionPlan.PRO,
+      reportsThisMonth: 4,
+    },
+  });
+
+  const bob = await prisma.user.upsert({
+    where: { email: 'bob@ventureforge.dev' },
+    update: {},
+    create: {
+      email: 'bob@ventureforge.dev',
+      password: defaultPassword,
+      name: 'Bob Patel',
+      plan: SubscriptionPlan.FREE,
+      reportsThisMonth: 1,
+    },
+  });
+
+  const charlie = await prisma.user.upsert({
+    where: { email: 'charlie@ventureforge.dev' },
+    update: {},
+    create: {
+      email: 'charlie@ventureforge.dev',
+      password: defaultPassword,
+      name: 'Charlie Nair',
+      plan: SubscriptionPlan.ENTERPRISE,
+      reportsThisMonth: 12,
+    },
+  });
 
   console.log('✅ Seeded 3 users.');
 

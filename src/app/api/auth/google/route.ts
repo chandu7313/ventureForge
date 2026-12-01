@@ -9,18 +9,37 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Missing credential' }, { status: 400 })
     }
 
-    // We receive an access_token from the client, so we use the userinfo endpoint
-    const googleRes = await fetch(`https://www.googleapis.com/oauth2/v3/userinfo`, {
-      headers: { Authorization: `Bearer ${credential}` }
-    })
-    const googleData = await googleRes.json()
+    let email: string | undefined
+    let name: string | undefined
 
-    if (!googleData.email) {
+    console.log('[Google Auth] Received credential:', credential ? `${credential.substring(0, 15)}... (len ${credential.length})` : 'null')
+
+    if (credential.includes('.')) {
+      // ID Token (JWT format)
+      console.log('[Google Auth] Validating as ID Token via tokeninfo...')
+      const tokenInfoRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`)
+      const tokenInfo = await tokenInfoRes.json()
+      console.log('[Google Auth] tokeninfo response:', tokenInfo)
+      email = tokenInfo.email
+      name = tokenInfo.name
+    } else {
+      // Access Token (OAuth2 userinfo format)
+      console.log('[Google Auth] Validating as Access Token via userinfo...')
+      const googleRes = await fetch(`https://www.googleapis.com/oauth2/v3/userinfo`, {
+        headers: { Authorization: `Bearer ${credential}` }
+      })
+      const googleData = await googleRes.json()
+      console.log('[Google Auth] userinfo status:', googleRes.status, 'data:', googleData)
+      email = googleData.email
+      name = googleData.name
+    }
+
+    if (!email) {
+      console.warn('[Google Auth] No email extracted from Google response!')
       return NextResponse.json({ message: 'Invalid google token' }, { status: 401 })
     }
 
-    const email = googleData.email
-    const name = googleData.name || 'Google User'
+    name = name || 'Google User'
 
     let user = await db.user.findUnique({ where: { email } })
     if (!user) {
