@@ -43,6 +43,8 @@ export async function GET() {
     // Redact anything that could identify the database before exposing a hint.
     const hint = msg
       .replace(/postgres(ql)?:\/\/\S+/gi, "<url>")
+      .replace(/\b(postgres|prisma)\.[a-z0-9]{8,}\b/gi, "<user>")
+      .replace(/\b[a-z]{20}\b/g, "<ref>")
       .replace(/[A-Za-z0-9._-]+\.(com|co|net|io|app|in|org|cloud)(:\d+)?/gi, "<host>")
       .replace(/`[^`]*`|"[^"]*"|'[^']*'/g, "<redacted>")
       .replace(/\s+/g, " ")
