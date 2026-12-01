@@ -2,13 +2,14 @@ import * as React from "react";
 import type { Metadata, Viewport } from "next";
 import { Inter, Manrope, Space_Grotesk } from "next/font/google";
 import { Providers } from "../components/providers";
+import { siteUrl as resolveSiteUrl } from "@/lib/site";
 import "../styles/globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" });
 
-const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+const siteUrl = resolveSiteUrl();
 const description =
   "Validate any startup idea in about a minute. AI analysts build a web-researched, investor-grade report for Indian founders — market sizing, competitors, financials, compliance, funding and a launch roadmap.";
 

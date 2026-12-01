@@ -4,6 +4,8 @@
  * never silently runs with an insecure fallback.
  */
 
+import { siteUrl } from "@/lib/site";
+
 const isProd = process.env.NODE_ENV === "production";
 
 function required(name: string, devFallback?: string): string {
@@ -29,7 +31,7 @@ export const env = {
     return s;
   },
   get appUrl() {
-    return (optional("NEXT_PUBLIC_APP_URL", "APP_URL") || "http://localhost:3000").replace(/\/$/, "");
+    return siteUrl();
   },
   googleClientId: () => optional("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_ID"),
 
