@@ -236,3 +236,86 @@
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
+
+/* ── Landing v3 (dark, motion-first) ──────────────────────────────── */
+.font-lp-display { font-family: var(--font-manrope), 'Manrope', system-ui, sans-serif; }
+.font-lp-mono { font-family: var(--font-space-grotesk), 'Space Grotesk', ui-monospace, monospace; }
+
+.lp-gradient-text {
+  background: linear-gradient(100deg, #2EE59D 0%, #5EEAD4 35%, #A78BFA 70%, #2EE59D 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lp-shine 6s linear infinite;
+}
+@keyframes lp-shine { to { background-position: 200% center; } }
+
+.lp-marquee { animation: lp-marquee linear infinite; }
+@keyframes lp-marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+
+.lp-grid {
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+}
+
+.lp-noise::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.lp-aurora {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.55;
+  animation: lp-float 18s ease-in-out infinite alternate;
+}
+@keyframes lp-float {
+  0% { transform: translate3d(0,0,0) scale(1); }
+  50% { transform: translate3d(6%, -8%, 0) scale(1.15); }
+  100% { transform: translate3d(-6%, 6%, 0) scale(0.95); }
+}
+
+/* rotating conic border for highlighted cards / buttons */
+@property --lp-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.lp-conic-border {
+  position: relative;
+  isolation: isolate;
+}
+.lp-conic-border::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--lp-angle), transparent 0deg, #2EE59D 60deg, #A78BFA 120deg, transparent 180deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: lp-spin 4s linear infinite;
+  z-index: -1;
+}
+@keyframes lp-spin { to { --lp-angle: 360deg; } }
+
+.lp-shimmer-btn {
+  background: linear-gradient(110deg, #2EE59D 0%, #2EE59D 40%, #b5ffe0 50%, #2EE59D 60%, #2EE59D 100%);
+  background-size: 250% 100%;
+  animation: lp-btn-shimmer 3.2s ease-in-out infinite;
+}
+@keyframes lp-btn-shimmer { 0% { background-position: 100% 0; } 60%, 100% { background-position: -50% 0; } }
+
+.lp-caret { animation: lp-blink 1s steps(1) infinite; }
+@keyframes lp-blink { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-marquee, .lp-aurora, .lp-gradient-text, .lp-conic-border::before, .lp-shimmer-btn, .lp-caret { animation: none !important; }
+}
