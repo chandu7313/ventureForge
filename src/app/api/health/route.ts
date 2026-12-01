@@ -29,14 +29,43 @@ export async function GET() {
     database = { ok: true, latencyMs: Date.now() - started, schema: Number(cols[0]?.n ?? 0) === 3 };
   } catch (err: any) {
     const msg = String(err?.message || "");
+    const cause =
+      /max client/i.test(msg) ? "MAX_CLIENTS_REACHED"
+      : /tenant or user not found/i.test(msg) ? "POOLER_USER_NOT_FOUND"
+      : /password authentication|authentication failed/i.test(msg) ? "AUTH_FAILED"
+      : /can't reach|cannot reach|ENOTFOUND|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH/i.test(msg) ? "UNREACHABLE"
+      : /timed out|timeout/i.test(msg) ? "TIMEOUT"
+      : /invalid port|database string is invalid|invalid.*url|must start with the protocol/i.test(msg) ? "INVALID_URL"
+      : /query engine|could not locate|libquery_engine/i.test(msg) ? "ENGINE_MISSING"
+      : /ssl|certificate|tls/i.test(msg) ? "SSL_ERROR"
+      : /prepared statement/i.test(msg) ? "PGBOUNCER_PREPARED_STATEMENT"
+      : "UNKNOWN";
+    // Redact anything that could identify the database before exposing a hint.
+    const hint = msg
+      .replace(/postgres(ql)?:\/\/\S+/gi, "<url>")
+      .replace(/[A-Za-z0-9._-]+\.(com|co|net|io|app|in|org|cloud)(:\d+)?/gi, "<host>")
+      .replace(/`[^`]*`|"[^"]*"|'[^']*'/g, "<redacted>")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(-220);
+    const url = process.env.DATABASE_URL || "";
     database = {
       ok: false,
       latencyMs: Date.now() - started,
-      error:
-        err?.errorCode ||
-        err?.code ||
-        (/max client/i.test(msg) ? "MAX_CLIENTS_REACHED" : /authentication|password/i.test(msg) ? "AUTH_FAILED" : /timed out|timeout/i.test(msg) ? "TIMEOUT" : err?.name || "UNKNOWN"),
-    };
+      error: err?.errorCode || err?.code || cause,
+      cause,
+      hint,
+      // Shape of the configured URL (no secrets): helps spot pooler / port mistakes.
+      url: {
+        scheme: url.split(":")[0] || null,
+        port: (url.match(/@[^/:]+:(\d+)/) || [])[1] || null,
+        pooler: /pooler\.supabase\.com/.test(url),
+        directSupabaseHost: /@db\.[a-z0-9]+\.supabase\.co/.test(url),
+        pgbouncerParam: /pgbouncer=true/.test(url),
+        quoted: /^["']|["']$/.test(url),
+        whitespace: /\s/.test(url),
+      },
+    } as any;
     console.error("[health] database check failed:", err);
   }
 
