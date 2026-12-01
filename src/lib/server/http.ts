@@ -32,8 +32,17 @@ export function route<C = { params: Record<string, string> }>(handler: Handler<C
       if (err instanceof SyntaxError) {
         return NextResponse.json({ message: "Malformed JSON body" }, { status: 400 });
       }
-      console.error(`[api] ${req.method} ${new URL(req.url).pathname} failed:`, err);
-      return NextResponse.json({ message: "Something went wrong on our side. Please try again." }, { status: 500 });
+      const ref = Math.random().toString(36).slice(2, 10);
+      const e = err as any;
+      const dbDown =
+        e?.name === "PrismaClientInitializationError" ||
+        ["P1001", "P1002", "P1008", "P1017", "P2024"].includes(e?.code || e?.errorCode) ||
+        /max client|connection pool|can't reach database/i.test(String(e?.message || ""));
+      console.error(`[api] ref=${ref} ${req.method} ${new URL(req.url).pathname} failed${dbDown ? " (database unavailable)" : ""}:`, err);
+      if (dbDown) {
+        return NextResponse.json({ message: "Our database is temporarily unavailable. Please try again in a moment.", code: "DB_UNAVAILABLE", ref }, { status: 503 });
+      }
+      return NextResponse.json({ message: "Something went wrong on our side. Please try again.", ref }, { status: 500 });
     }
   };
 }
