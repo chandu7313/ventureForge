@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { LEGAL } from "@/lib/legal";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth";
 import { clientIp, rateLimit, readJson, route, v } from "@/lib/server/http";
@@ -19,7 +20,7 @@ export const POST = route(async (req) => {
   const user = await getUser(req).catch(() => null);
   await db.contactMessage.create({ data: { ...msg, userId: user?.id } });
 
-  const to = (process.env.ADMIN_EMAIL || "").trim();
+  const to = (process.env.ADMIN_EMAIL || LEGAL.email).trim();
   if (to) runInBackground(() => sendEmail({ to, replyTo: msg.email, ...contactNotificationEmail(msg) }));
   return NextResponse.json({ ok: true });
 });
