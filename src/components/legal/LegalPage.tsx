@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { LEGAL } from "@/lib/legal";
+import { BrandLogo } from "@/components/BrandLogo";
 
 const LINKS = [
   { href: "/privacy", label: "Privacy" },
@@ -18,9 +19,7 @@ export function LegalShell({ children }: { children: React.ReactNode }) {
       </div>
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#050807]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5">
-          <Link href="/" className="font-lp-display text-[16px] font-extrabold tracking-tight">
-            VentureForge<span className="text-[#2EE59D]">.ai</span>
-          </Link>
+          <BrandLogo href="/" size="md" />
           <nav className="flex items-center gap-1 text-[13px]">
             {LINKS.map((l) => (
               <Link key={l.href} href={l.href} className="rounded-[8px] px-2.5 py-1.5 text-white/55 hover:bg-white/[0.05] hover:text-white">

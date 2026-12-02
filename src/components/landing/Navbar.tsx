@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll, useSpring } fr
 import { ArrowRight, Menu, X } from "lucide-react";
 import { clsx } from "clsx";
 import { EASE } from "./primitives";
+import { BrandLogo } from "../BrandLogo";
 
 const LINKS = [
   { label: "Product", href: "#product" },
@@ -16,18 +17,7 @@ const LINKS = [
 ];
 
 export function Logo({ className }: { className?: string }) {
-  return (
-    <Link href="/" className={clsx("group flex items-center gap-2.5", className)}>
-      <span className="relative grid h-8 w-8 place-items-center overflow-hidden rounded-[10px] bg-gradient-to-br from-[#2EE59D] via-teal-400 to-violet-500 shadow-[0_0_24px_-4px_#2EE59D]">
-        <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#04130d] transition-transform duration-500 group-hover:rotate-[180deg]" fill="currentColor">
-          <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
-        </svg>
-      </span>
-      <span className="font-lp-display text-[17px] font-extrabold tracking-tight text-white">
-        VentureForge<span className="text-[#2EE59D]">.ai</span>
-      </span>
-    </Link>
-  );
+  return <BrandLogo href="/" size="md" textClassName="text-[17px]" className={className} />;
 }
 
 export function Navbar({ ctaHref, authHref, isLoggedIn }: { ctaHref: string; authHref: string; isLoggedIn: boolean }) {

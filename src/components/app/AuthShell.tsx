@@ -1,10 +1,10 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { motion } from "framer-motion";
 import { Check, Sparkles, TrendingUp } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
@@ -17,12 +17,7 @@ function BrandPanel() {
         <div className="lp-grid absolute inset-0" />
       </div>
 
-      <Link href="/" className="relative flex items-center gap-2.5">
-        <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-gradient-to-br from-[#2EE59D] via-teal-400 to-violet-500">
-          <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#04130d]" fill="currentColor"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" /></svg>
-        </span>
-        <span className="font-lp-display text-lg font-extrabold tracking-tight text-white">VentureForge<span className="text-[#2EE59D]">.ai</span></span>
-      </Link>
+      <BrandLogo href="/" size="lg" className="relative" />
 
       <div className="relative">
         <h2 className="font-lp-display text-[44px] font-extrabold leading-[1.02] tracking-[-0.04em] text-white">

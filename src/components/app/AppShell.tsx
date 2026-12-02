@@ -21,6 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 import { logout, useMe } from "@/hooks/useMe";
+import { BrandLogo } from "@/components/BrandLogo";
 import { EASE } from "./ui";
 
 const NAV = [
@@ -33,18 +34,7 @@ const NAV = [
 ];
 
 function BrandMark() {
-  return (
-    <Link href="/dashboard" className="group flex items-center gap-2.5">
-      <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-gradient-to-br from-[#2EE59D] via-teal-400 to-violet-500 shadow-[0_0_24px_-6px_#2EE59D]">
-        <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#04130d] transition-transform duration-500 group-hover:rotate-180" fill="currentColor">
-          <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
-        </svg>
-      </span>
-      <span className="font-lp-display text-[16px] font-extrabold tracking-tight text-white">
-        VentureForge<span className="text-[#2EE59D]">.ai</span>
-      </span>
-    </Link>
-  );
+  return <BrandLogo href="/dashboard" size="md" />;
 }
 
 function Avatar({ name, url, size = 32 }: { name?: string | null; url?: string | null; size?: number }) {

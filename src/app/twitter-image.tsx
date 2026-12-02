@@ -6,7 +6,9 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 /** Social share card generated at the edge (used by WhatsApp, LinkedIn, X, Slack…). */
-export default function OgImage() {
+export default async function OgImage() {
+  const iconData = await fetch(new URL("./icon.png", import.meta.url)).then((res) => res.arrayBuffer());
+
   return new ImageResponse(
     (
       <div
@@ -24,7 +26,8 @@ export default function OgImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 16, backgroundImage: "linear-gradient(135deg, #2EE59D, #8b5cf6)", display: "flex" }} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={iconData as unknown as string} alt="VentureForge AI" width={56} height={56} style={{ borderRadius: 16 }} />
           <div style={{ fontSize: 36, fontWeight: 800, display: "flex" }}>
             VentureForge<span style={{ color: "#2EE59D" }}>.ai</span>
           </div>

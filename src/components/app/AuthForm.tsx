@@ -11,6 +11,7 @@ import { apiClient } from "@/lib/api-client";
 import { googleEnabled } from "./AuthShell";
 import { TURNSTILE_SITE_KEY, Turnstile, type TurnstileHandle } from "./Turnstile";
 import { inputCls } from "./ui";
+import { BrandLogo } from "@/components/BrandLogo";
 
 function safeNext(next: string | null) {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
@@ -85,9 +86,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
-      <Link href="/" className="mb-10 inline-flex items-center gap-2 font-lp-display text-lg font-extrabold lg:hidden">
-        <span>VentureForge<span className="text-[#2EE59D]">.ai</span></span>
-      </Link>
+      <BrandLogo href="/" size="md" className="mb-10 lg:hidden" textClassName="text-lg" />
       <h1 className="font-lp-display text-[32px] font-extrabold tracking-[-0.03em] text-white">{isUp ? "Create your account" : "Welcome back"}</h1>
       <p className="mt-2 text-sm text-white/50">
         {isUp ? "Start with 1,000 free credits — that's 10 full reports." : "Sign in to continue validating your ideas."}

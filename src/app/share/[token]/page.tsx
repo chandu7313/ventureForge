@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { SECTIONS } from "@/lib/report/schema";
 import { PublicReport } from "./PublicReport";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +41,7 @@ export default async function SharedReportPage({ params }: { params: { token: st
       </div>
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#050807]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between px-4 sm:px-8">
-          <Link href="/" className="font-lp-display text-[16px] font-extrabold tracking-tight">
-            VentureForge<span className="text-[#2EE59D]">.ai</span>
-          </Link>
+          <BrandLogo href="/" size="md" />
           <div className="flex items-center gap-3">
             <span className="hidden text-xs text-white/40 sm:inline">Shared read-only report</span>
             <Link href="/sign-up" className="rounded-[10px] bg-[#2EE59D] px-3.5 py-1.5 text-xs font-semibold text-black">

@@ -41,6 +41,7 @@ export default function BillingPage() {
         currency: order.currency,
         order_id: order.orderId,
         name: "VentureForge AI",
+        image: "/brand-logo.png",
         description: `${order.name} Pack · ${order.credits.toLocaleString("en-IN")} credits`,
         prefill: order.prefill,
         theme: { color: "#2EE59D" },
