@@ -28,8 +28,9 @@ export default async function OgImage() {
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={iconData as unknown as string} alt="VentureForge AI" width={56} height={56} style={{ borderRadius: 16 }} />
-          <div style={{ fontSize: 36, fontWeight: 800, display: "flex" }}>
-            VentureForge<span style={{ color: "#2EE59D" }}>.ai</span>
+          <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: "-0.03em", display: "flex" }}>
+            <span style={{ color: "#ffffff", fontWeight: 600 }}>Venture</span>
+            <span style={{ color: "#FF9E01", fontWeight: 800 }}>Forge</span>
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>

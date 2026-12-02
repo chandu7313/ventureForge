@@ -17,7 +17,7 @@ const LINKS = [
 ];
 
 export function Logo({ className }: { className?: string }) {
-  return <BrandLogo href="/" size="md" textClassName="text-[17px]" className={className} />;
+  return <BrandLogo href="/" size="md" textClassName="text-[18px]" className={className} />;
 }
 
 export function Navbar({ ctaHref, authHref, isLoggedIn }: { ctaHref: string; authHref: string; isLoggedIn: boolean }) {

@@ -68,7 +68,7 @@ function layout(title: string, body: string, cta?: { label: string; href: string
   return `<!doctype html><html><body style="margin:0;background:#050807;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#e7ecea">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#050807;padding:32px 12px"><tr><td align="center">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#0b1110;border:1px solid #1d2826;border-radius:18px;padding:32px">
-<tr><td style="font-size:18px;font-weight:800;color:#fff;padding-bottom:24px">VentureForge<span style="color:#2EE59D">.ai</span></td></tr>
+<tr><td style="font-size:19px;font-weight:800;letter-spacing:-0.03em;color:#fff;padding-bottom:24px"><span style="font-weight:600;color:#ffffff">Venture</span><span style="font-weight:800;color:#FF9E01">Forge</span></td></tr>
 <tr><td style="font-size:22px;font-weight:800;color:#fff;padding-bottom:12px">${esc(title)}</td></tr>
 <tr><td style="font-size:15px;line-height:1.6;color:#b6c2bf">${body}</td></tr>
 ${cta ? `<tr><td style="padding:28px 0 8px"><a href="${cta.href}" style="display:inline-block;background:#2EE59D;color:#03120c;font-weight:700;font-size:15px;text-decoration:none;padding:12px 22px;border-radius:12px">${esc(cta.label)}</a></td></tr>` : ""}
